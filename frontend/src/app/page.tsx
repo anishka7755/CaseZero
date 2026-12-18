@@ -401,8 +401,8 @@ const RULES = [
 /* ------------------------------------------------------------------ */
 /* Interfaces                                                        */
 /* ------------------------------------------------------------------ */
-interface Evidence { id: number; name: string; description: string; cipher_word: string; hint: string; }
-interface Suspect { id: number; name: string; description: string; alibi: string; threat_level: number; is_guilty: boolean; }
+interface Evidence { id: number; name: string; description: string | null; scrambled_word: string; decrypted: boolean; hint: string; }
+interface Suspect { id: number; name: string; description: string; alibi: string; threat_level: number; }
 interface Case { id: number; title: string; theme: string; backstory: string; suspects: Suspect[]; evidence: Evidence[]; cover_image_url?: string; }
 
 /* ------------------------------------------------------------------ */
@@ -623,9 +623,7 @@ export default function Home() {
     playSound("click");
     const evidenceItem = activeCase?.evidence.find(e => e.id === evidenceId);
     if (!evidenceItem) return;
-    const targetWord = evidenceItem.cipher_word.toUpperCase();
-    (window as any)[`crypto_${evidenceId}`] = targetWord;
-    setScrambleWord(targetWord.split('').sort(() => Math.random() - 0.5).join(''));
+    setScrambleWord(evidenceItem.scrambled_word);
     setMiniGameTargetId(evidenceId);
     setUserGuess("");
     setGameError(false);
@@ -642,31 +640,43 @@ export default function Home() {
   const verifyDecryptionGuess = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!miniGameTargetId || !activeCase || !token) return;
-    
-    const correctWord = (window as any)[`crypto_${miniGameTargetId}`];
-    if (userGuess.toUpperCase().trim() === correctWord) {
-      playSound("success");
-      setDecryptingId(miniGameTargetId);
-      
-      // Save Evidence Progress to Database Immediately
-      try {
-        await axios.post(`${API_URL}/ai/progress/save`, {
-          case_id: activeCase.id,
-          evidence_id: miniGameTargetId
-        }, { headers: { Authorization: `Bearer ${token}` } });
-      } catch (err) {
-        console.error("Failed to save evidence progress", err);
-      }
+    const targetId = miniGameTargetId;
 
-      setTimeout(() => {
-        setDecryptedEvidenceIds(prev => [...prev, miniGameTargetId]);
-        setDecryptingId(null);
-        setMiniGameTargetId(null);
-      }, 1500);
-    } else {
+    try {
+      const res = await axios.post(
+        `${API_URL}/ai/evidence/${targetId}/decrypt`,
+        { guess: userGuess.trim() },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      if (res.data.correct) {
+        const unlockedDesc: string | null = res.data.description ?? null;
+        playSound("success");
+        setDecryptingId(targetId);
+
+        const patchEvidence = (c: Case): Case => ({
+          ...c,
+          evidence: c.evidence.map(ev =>
+            ev.id === targetId ? { ...ev, description: unlockedDesc, decrypted: true } : ev
+          ),
+        });
+        setActiveCase(prev => (prev && prev.id === activeCase.id ? patchEvidence(prev) : prev));
+        setCases(prev => prev.map(c => (c.id === activeCase.id ? patchEvidence(c) : c)));
+
+        setTimeout(() => {
+          setDecryptedEvidenceIds(prev => (prev.includes(targetId) ? prev : [...prev, targetId]));
+          setDecryptingId(null);
+          setMiniGameTargetId(null);
+        }, 1500);
+      } else {
+        playSound("fail");
+        setGameError(true);
+        setUserGuess("");
+      }
+    } catch (err) {
+      console.error("Failed to verify decryption guess", err);
       playSound("fail");
       setGameError(true);
-      setUserGuess("");
     }
   };
 
@@ -1631,7 +1641,7 @@ export default function Home() {
                                   {isDecrypted ? "SECURED" : "LOCKED"}
                                 </span>
                               </div>
-                              {isDecrypted ? (
+                              {isDecrypted && item.description !== null ? (
                                 <p className="cz-card-copy">{item.description}</p>
                               ) : (
                                 <div className="cz-evidence-corrupt">
