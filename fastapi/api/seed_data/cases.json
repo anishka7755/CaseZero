@@ -1,0 +1,242 @@
+[
+  {
+    "title": "The Last Pour at Velvet Alley",
+    "theme": "Noir Detective",
+    "backstory": "At 11:45 PM, jazz club owner Arthur Pendelton was found slumped behind his locked office desk at The Velvet Alley, poisoned by a fast-acting sedative slipped into his nightly bourbon. Outside, heavy rain kept the late-night crowd indoors while the band played its final set. Five people had keys to the back corridor, and each had a reason to want Pendelton silenced before Monday's city audit.",
+    "suspects": [
+      {
+        "name": "Nora Delgado",
+        "description": "The club's head bartender for nine years. Sharp-eyed, fiercely protective of the staff, and recently passed over for a promised partnership.",
+        "alibi": "I was behind the main bar pouring last call from 11:15 until the siren wailed. Twenty customers saw me.",
+        "threat_level": 3,
+        "is_guilty": false
+      },
+      {
+        "name": "Harlan Cho",
+        "description": "Pendelton's quiet accountant who handles the club's double-entry ledgers. Known for nervous habits and meticulous records.",
+        "alibi": "I left the office at 10:50 PM to catch the last crosstown streetcar and went straight home to my apartment.",
+        "threat_level": 4,
+        "is_guilty": true
+      },
+      {
+        "name": "Beatrice Thorne",
+        "description": "Lead lounge singer whose contract Pendelton threatened to cancel after a dispute over unpaid royalties.",
+        "alibi": "I was on stage singing the closing ballad from 11:20 to 11:50 PM. The spotlight never left me.",
+        "threat_level": 3,
+        "is_guilty": false
+      },
+      {
+        "name": "Samir Haddad",
+        "description": "The club's night bouncer and former amateur boxer. Owes Pendelton a steep gambling debt.",
+        "alibi": "I stood at the front awning checking coats and turning away stragglers in the rain all night.",
+        "threat_level": 5,
+        "is_guilty": false
+      },
+      {
+        "name": "Evelyn Kroll",
+        "description": "A city liquor inspector who dined in a corner booth and had clashed with Pendelton over forged import stamps.",
+        "alibi": "I was seated in Booth 4 with my notebook, watching the floor until the manager shouted for an ambulance.",
+        "threat_level": 2,
+        "is_guilty": false
+      }
+    ],
+    "evidence": [
+      {
+        "name": "Cracked Crystal Decanter",
+        "description": "Pendelton's private bourbon decanter on the desk. Lab swabs found traces of chloral hydrate mixed into the remaining amber liquid, along with a faint smudge of green fountain-pen ink on the stopper.",
+        "cipher_word": "BOURBON",
+        "hint": "The aged amber spirit Pendelton drank every night."
+      },
+      {
+        "name": "Shredded Audit Strip",
+        "description": "A narrow paper ribbon pulled from the office wastebasket showing $42,000 in skimmed bar receipts routed to an offshore account—initialed 'H.C.' in green ink.",
+        "cipher_word": "LEDGER",
+        "hint": "The book an accountant uses to track every dollar."
+      },
+      {
+        "name": "Wet Streetcar Ticket",
+        "description": "Found crumpled near the alley fire escape, stamped 11:38 PM—nearly fifty minutes after Harlan Cho claimed he boarded the crosstown car.",
+        "cipher_word": "TRANSIT",
+        "hint": "Public rail travel across the city."
+      },
+      {
+        "name": "Smudged Royalty Contract",
+        "description": "A torn performance agreement stuffed into Pendelton's coat pocket, bearing Beatrice Thorne's angry red lipstick mark on the margin—dated three days ago, not tonight.",
+        "cipher_word": "CONTRACT",
+        "hint": "A signed legal agreement between singer and owner."
+      },
+      {
+        "name": "Alleyway Cigarette Case",
+        "description": "A tarnished silver case dropped by the back door containing rolled IOUs signed by Samir Haddad, though the door's interior latch was bolted from the inside.",
+        "cipher_word": "ALLEYWAY",
+        "hint": "The narrow rain-slicked passage behind the club."
+      },
+      {
+        "name": "Pharmacist's Vial Label",
+        "description": "A damp prescription slip from Mercer Apothecary for 'insomnia drops' filled under an alias, paid in cash by someone wearing a grey wool trench coat and wire-rim glasses.",
+        "cipher_word": "SEDATIVE",
+        "hint": "A strong sleep-inducing drug used in the glass."
+      }
+    ]
+  },
+  {
+    "title": "Dead Signal in Sector 9",
+    "theme": "Cyberpunk",
+    "backstory": "Chief neural-grid architect Kenji Sato was found flatlined inside his biometric Faraday suite at Helios Tower at 02:10 AM. His neural implant had been fried by a targeted firmware overload delivered over a local hardline jack—meaning the killer bypassed external firewalls from inside the building's maintenance ring.",
+    "suspects": [
+      {
+        "name": "Priya Nair",
+        "description": "Senior firmware engineer on Sato's team who recently discovered Sato had patented her compression algorithm under his own name.",
+        "alibi": "I was in the Sub-Level 3 server bay running overnight diagnostics with two junior techs until 02:30 AM.",
+        "threat_level": 4,
+        "is_guilty": false
+      },
+      {
+        "name": "Mateo Silva",
+        "description": "Helios Tower's night-shift HVAC and cable technician. Quiet, resourceful, and recently fired by Sato over missing hardware.",
+        "alibi": "I clocked out at midnight and rode the mag-lev down to the Lower Docks before the lockdown triggered.",
+        "threat_level": 3,
+        "is_guilty": true
+      },
+      {
+        "name": "Linnea Berg",
+        "description": "Corporate compliance officer auditing Helios Tower's black-budget neural trials.",
+        "alibi": "I was reviewing encrypted compliance logs in my 40th-floor hotel suite across the plaza.",
+        "threat_level": 2,
+        "is_guilty": false
+      },
+      {
+        "name": "Darius Mensah",
+        "description": "Private security contractor hired by Sato after anonymous threats began appearing on his terminal.",
+        "alibi": "I was stationed at the penthouse elevator bank watching the biometric turnstile feeds all shift.",
+        "threat_level": 5,
+        "is_guilty": false
+      },
+      {
+        "name": "Tessa Wu",
+        "description": "Venture liaison for Helios Tower's biggest investor, furious that Sato delayed the public product launch.",
+        "alibi": "I was on a live video call with Tokyo investors from 01:00 to 02:45 AM; the call is recorded.",
+        "threat_level": 3,
+        "is_guilty": false
+      }
+    ],
+    "evidence": [
+      {
+        "name": "Melted Fiber Patch",
+        "description": "A scorched optical jumper plugged directly into the ceiling maintenance duct above Sato's desk, bypassing the penthouse elevator security entirely.",
+        "cipher_word": "CONDUIT",
+        "hint": "The hidden ceiling channel carrying cables through the tower."
+      },
+      {
+        "name": "Spoofed Badge Log",
+        "description": "The service shaft door opened at 02:04 AM using an override keycard registered to Maintenance ID #04—Mateo Silva's deactivated badge, re-flashed with a master key.",
+        "cipher_word": "KEYCARD",
+        "hint": "A plastic pass used to unlock restricted doors."
+      },
+      {
+        "name": "Overload Payload Dump",
+        "description": "A diagnostic trace showing the fatal spike wasn't elegant corporate malware—it was a raw voltage-surge script written for industrial cooling relays.",
+        "cipher_word": "VOLTAGE",
+        "hint": "Electrical force pushed beyond safe limits."
+      },
+      {
+        "name": "Patent Dispute Memo",
+        "description": "An angry draft email from Priya Nair threatening to take Sato to court over stolen code—sent three days ago, with her badge verified in Sub-Level 3 all night.",
+        "cipher_word": "PATENT",
+        "hint": "Legal ownership over a new invention."
+      },
+      {
+        "name": "Cooling Vent Dust Print",
+        "description": "A partial boot print in the duct dust above the Faraday room matching size 10 insulated rubber soles issued only to Helios facilities staff.",
+        "cipher_word": "THERMAL",
+        "hint": "Relating to heat or building climate systems."
+      },
+      {
+        "name": "Pawned Relay Module",
+        "description": "A receipt from a Sector 9 scrap dealer for three stolen Helios cooling relays, signed with Mateo Silva's thumbprint two days before his firing.",
+        "cipher_word": "SCRAP",
+        "hint": "Salvaged metal and parts sold for quick cash."
+      }
+    ]
+  },
+  {
+    "title": "Ashes at Blackthorne Manor",
+    "theme": "Gothic Manor",
+    "backstory": "During a fierce winter gale that cut off the coastal road, eccentric antiquarian Lord Edmund Ashworth was found dead at the foot of the manor's library spiral staircase. Though it looked like a drunken fall, the coroner's field note spotted a blunt-force strike behind his left ear and a missing 17th-century cipher ring from his desk.",
+    "suspects": [
+      {
+        "name": "Clara Whitmore",
+        "description": "Edmund's estranged niece and sole heir under his old will, summoned to the manor for an urgent weekend reading.",
+        "alibi": "I was in the East Parlor reading by the hearth with the housekeeper until the storm knocked out the lamps.",
+        "threat_level": 3,
+        "is_guilty": false
+      },
+      {
+        "name": "Julian Mercer",
+        "description": "A rare-book appraiser hired to catalog Ashworth's vault. Charming, indebted to London auction houses.",
+        "alibi": "I retired to the guest wing at 10:30 PM with a migraine and never set foot near the library.",
+        "threat_level": 4,
+        "is_guilty": false
+      },
+      {
+        "name": "Margaux Lefevre",
+        "description": "The manor's longtime archivist and curator, who spent twenty years restoring Ashworth's private collection.",
+        "alibi": "I was locked in the cellar archive cataloguing damp folios when the thunder shook the floorboards.",
+        "threat_level": 3,
+        "is_guilty": true
+      },
+      {
+        "name": "Gideon Frost",
+        "description": "The estate groundskeeper, gruff and fiercely territorial after Ashworth threatened to sell the surrounding woods.",
+        "alibi": "I was out in the stables securing the storm shutters and tending the horses until midnight.",
+        "threat_level": 5,
+        "is_guilty": false
+      },
+      {
+        "name": "Dr. Alistair Finch",
+        "description": "The family physician who had been prescribing Ashworth's heart tonic and arguing with him over unpaid clinic bills.",
+        "alibi": "I was in the conservatory mixing a night draught for Lady Clara's nerves when the bell rang.",
+        "threat_level": 2,
+        "is_guilty": false
+      }
+    ],
+    "evidence": [
+      {
+        "name": "Brass Candlestick Base",
+        "description": "A heavy library sconce found wiped clean near the mezzanine railing, with a single strand of silver-dyed hair and faint lavender hand cream caught in its filigree.",
+        "cipher_word": "FILIGREE",
+        "hint": "Delicate ornamental metalwork on the heavy weapon."
+      },
+      {
+        "name": "Draft New Will",
+        "description": "A half-burned parchment in the library grate donating the entire Ashworth collection to the British Museum—stripping the estate's private archivist of her life's work and pension.",
+        "cipher_word": "ESTATE",
+        "hint": "All the property and wealth left behind by the deceased."
+      },
+      {
+        "name": "Cellar Keyring",
+        "description": "The iron cellar latch was found unlocked from the outside, and the brass key was lying in the library's wet umbrella stand beside a pair of muddy velvet slippers.",
+        "cipher_word": "ARCHIVE",
+        "hint": "The underground room where old manuscripts are kept."
+      },
+      {
+        "name": "Auction Debt Letter",
+        "description": "A threatening demand from Sotheby's addressed to Julian Mercer—dated last month, marked 'Settled in Full' with a bank stamp.",
+        "cipher_word": "AUCTION",
+        "hint": "A public sale where rare antiques go to the highest bidder."
+      },
+      {
+        "name": "Wax-Sealed Inventory",
+        "description": "A fresh catalog entry in Margaux Lefevre's neat French calligraphy listing the 17th-century cipher ring as 'Transferred to Vault B' at 11:10 PM—ten minutes before the murder.",
+        "cipher_word": "FOLIO",
+        "hint": "A large bound volume of antique pages."
+      },
+      {
+        "name": "Shattered Pocket Watch",
+        "description": "Lord Edmund's gold watch stopped at 11:18 PM from the impact of the fall, its glass crystal dusted with cedarwood polish from the library mezzanine.",
+        "cipher_word": "PENDULUM",
+        "hint": "A swinging weight that keeps time in an old clock."
+      }
+    ]
+  }
+]
