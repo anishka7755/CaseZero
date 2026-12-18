@@ -456,6 +456,11 @@ export default function Home() {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [needsSetup, setNeedsSetup] = useState(false);
   const [caseResolution, setCaseResolution] = useState<any>(null);
+  const [guestLoading, setGuestLoading] = useState(false);
+  const [showHowToPlay, setShowHowToPlay] = useState(false);
+  const [coldStartBanner, setColdStartBanner] = useState(false);
+  const [coldStartError, setColdStartError] = useState<string | null>(null);
+  const retryActionRef = useRef<(() => void) | null>(null);
 
   // Scroll Event for Navbar
   useEffect(() => {
@@ -498,14 +503,57 @@ export default function Home() {
     return () => ambientRef.current?.pause();
   }, [muted, token]);
 
+  const withColdStart = async <T,>(fn: () => Promise<T>, onRetry?: () => void): Promise<T> => {
+    setColdStartError(null);
+    retryActionRef.current = onRetry ?? null;
+    const timer = setTimeout(() => setColdStartBanner(true), 3000);
+    try {
+      const result = await fn();
+      setColdStartBanner(false);
+      return result;
+    } catch (err: any) {
+      setColdStartBanner(false);
+      if (!err?.response || err.response.status >= 500) {
+        setColdStartError("Archive server is waking up or unreachable. Please retry in a moment.");
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
   // Data Fetching
   const fetchDashboardData = async (authToken: string) => {
     try {
-      const res = await axios.get(`${API_URL}/ai/cases/`, { headers: { Authorization: `Bearer ${authToken}` } });
+      const res = await withColdStart(
+        () => axios.get(`${API_URL}/ai/cases/`, { headers: { Authorization: `Bearer ${authToken}` } }),
+        () => fetchDashboardData(authToken)
+      );
       setCases(res.data);
     } catch (err: any) {
       if (err.response?.status === 401) handleLogout();
     }
+  };
+
+  useEffect(() => {
+    if (token && !needsSetup) {
+      try {
+        if (!localStorage.getItem("casezero_howto_seen")) {
+          setShowHowToPlay(true);
+        }
+      } catch {
+        setShowHowToPlay(true);
+      }
+    }
+  }, [token, needsSetup]);
+
+  const dismissHowToPlay = () => {
+    try {
+      localStorage.setItem("casezero_howto_seen", "1");
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+    setShowHowToPlay(false);
   };
 
   useEffect(() => {
@@ -542,6 +590,35 @@ export default function Home() {
   /* NEW API HANDLERS (Database Persistence)                            */
   /* ================================================================== */
 
+  const handleGuestLogin = async () => {
+    setGuestLoading(true);
+    setError(null);
+    try {
+      const res = await withColdStart(
+        () => axios.post(`${API_URL}/auth/demo`),
+        () => handleGuestLogin()
+      );
+      try {
+        localStorage.setItem("casezero_token", res.data.access_token);
+      } catch {
+        // Ignore storage errors
+      }
+      setToken(res.data.access_token);
+      setProfile({
+        detective_name: res.data.detective_name,
+        avatar_id: res.data.avatar_id,
+        profile_complete: res.data.profile_complete,
+      });
+      setNeedsSetup(false);
+      fetchDashboardData(res.data.access_token);
+    } catch (err: any) {
+      const detail = err.response?.data?.detail;
+      setError(typeof detail === "string" ? detail : "Could not start guest session. Please try again.");
+    } finally {
+      setGuestLoading(false);
+    }
+  };
+
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -551,15 +628,16 @@ export default function Home() {
         const params = new URLSearchParams();
         params.append("username", username);
         params.append("password", password);
-        const res = await axios.post(`${API_URL}/auth/token`, params, {
-          headers: { "Content-Type": "application/x-www-form-urlencoded" }
-        });
+        const res = await withColdStart(
+          () => axios.post(`${API_URL}/auth/token`, params, {
+            headers: { "Content-Type": "application/x-www-form-urlencoded" }
+          })
+        );
         localStorage.setItem("casezero_token", res.data.access_token);
         setToken(res.data.access_token);
         setProfile({ detective_name: res.data.detective_name, avatar_id: res.data.avatar_id, profile_complete: res.data.profile_complete });
         setNeedsSetup(res.data.profile_complete === 0);
         fetchDashboardData(res.data.access_token);
-        setMuted(false);
       } else {
         await axios.post(`${API_URL}/auth/`, { username, password });
         setIsLogin(true);
@@ -1319,7 +1397,20 @@ export default function Home() {
             <Reveal>
               <div className="cz-access-box cz-edge">
                 <div className="cz-section-eyebrow cz-mono" style={{ marginBottom: 6 }}>GET STARTED</div>
-                <h3 className="cz-display" style={{ fontSize: 24, fontWeight: 800, marginBottom: 26 }}>{isLogin ? "Log In" : "Create Account"}</h3>
+                <h3 className="cz-display" style={{ fontSize: 24, fontWeight: 800, marginBottom: 18 }}>{isLogin ? "Log In" : "Create Account"}</h3>
+
+                <button
+                  type="button"
+                  onClick={handleGuestLogin}
+                  disabled={guestLoading || loading}
+                  className="cz-submit cz-mono"
+                  style={{ marginBottom: 18, letterSpacing: "0.08em", cursor: "pointer" }}
+                >
+                  {guestLoading ? "CONNECTING GUEST SESSION..." : "▶ ENTER AS GUEST"}
+                </button>
+                <div className="cz-mono text-center text-[10px] opacity-50 mb-5" style={{ letterSpacing: "0.14em" }}>
+                  — OR USE AN ACCOUNT —
+                </div>
                 
                 {error && <div style={{ color: "var(--amber-deep)", marginBottom: "16px", fontSize: "13px", textAlign: "center", background: "rgba(255,122,26,0.1)", padding: "10px", borderRadius: "8px" }}>{error}</div>}
 
@@ -1422,7 +1513,10 @@ export default function Home() {
                   </div>
                 </div>
 
-                <button onClick={handleLogout} className="cz-edge p-4 flex items-center justify-center gap-2 cz-mono" style={{ fontSize: 11, letterSpacing: '0.1em', cursor: 'pointer', background: 'transparent' }}>
+                <button type="button" onClick={() => setShowHowToPlay(true)} className="cz-edge p-3 flex items-center justify-center gap-2 cz-mono mb-2" style={{ fontSize: 10, letterSpacing: '0.1em', cursor: 'pointer', background: 'transparent', color: 'var(--cyan)' }}>
+                ? HOW TO PLAY
+              </button>
+              <button onClick={handleLogout} className="cz-edge p-4 flex items-center justify-center gap-2 cz-mono" style={{ fontSize: 11, letterSpacing: '0.1em', cursor: 'pointer', background: 'transparent' }}>
                   <Lock size={14} /> SECURE LOGOUT
                 </button>
               </div>
@@ -1767,6 +1861,73 @@ export default function Home() {
             <ProfileModal token={token!} profile={profile} onClose={() => setShowProfileModal(false)} onSave={(p) => setProfile(p)} />
           )}
 
+          {/* 5. First-Visit How-To-Play Overlay */}
+          {showHowToPlay && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+              <div className="cz-card cz-edge w-full max-w-lg p-8" style={{ background: 'var(--obsidian)' }}>
+                <div className="cz-card-label cz-mono"><Terminal size={14} /> FIELD MANUAL // HOW TO PLAY</div>
+                <h3 className="cz-display text-2xl font-bold mb-2">CaseZero Protocol</h3>
+                <p className="cz-card-copy mb-6" style={{ fontSize: 13 }}>Four steps to crack any dossier in the archive:</p>
+                <div className="space-y-3 mb-7">
+                  {[
+                    { step: "01", title: "READ BRIEFING", desc: "Review the victim, setting, and timeline in the Case Briefing tab." },
+                    { step: "02", title: "DECRYPT EVIDENCE", desc: "Unscramble cipher sequences to unlock forensic clues." },
+                    { step: "03", title: "INTERROGATE SUSPECTS", desc: "Question suspects in live AI chat and test their alibis against clues." },
+                    { step: "04", title: "ACCUSE THE CULPRIT", desc: "Issue an arrest warrant when you have the killer cornered." },
+                  ].map((item) => (
+                    <div key={item.step} className="cz-edge p-3 flex items-start gap-3" style={{ background: 'var(--surface-soft)' }}>
+                      <span className="cz-mono font-bold text-xs" style={{ color: 'var(--amber)' }}>{item.step}</span>
+                      <div>
+                        <div className="cz-mono font-bold text-xs" style={{ color: 'var(--bone)' }}>{item.title}</div>
+                        <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>{item.desc}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={dismissHowToPlay}
+                  className="cz-submit cz-mono"
+                  style={{ cursor: 'pointer', letterSpacing: '0.08em' }}
+                >
+                  GOT IT, OPEN ARCHIVES
+                </button>
+              </div>
+            </div>
+          )}
+
+        </div>
+      )}
+
+      {/* Cold-Start Banner & Friendly Retry */}
+      {(coldStartBanner || coldStartError) && (
+        <div className="fixed bottom-5 right-5 z-[100] max-w-md cz-card cz-edge p-4" style={{ background: 'var(--obsidian)', borderColor: coldStartError ? 'var(--amber-deep)' : 'var(--cyan)' }}>
+          {coldStartBanner && (
+            <div>
+              <div className="cz-mono text-xs font-bold mb-2" style={{ color: 'var(--cyan)' }}>
+                WAKING SECURE SERVER... free-tier hosting can take up to a minute
+              </div>
+              <div className="w-full h-1.5 rounded overflow-hidden bg-white/10">
+                <div className="h-full bg-cyan-400 animate-pulse" style={{ width: '65%' }} />
+              </div>
+            </div>
+          )}
+          {coldStartError && (
+            <div className="flex items-center justify-between gap-4">
+              <span className="cz-mono text-xs" style={{ color: 'var(--amber)' }}>{coldStartError}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setColdStartError(null);
+                  retryActionRef.current?.();
+                }}
+                className="px-3 py-1.5 rounded cz-mono text-[10px] font-bold text-black border-none cursor-pointer"
+                style={{ background: 'var(--amber)' }}
+              >
+                RETRY
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
