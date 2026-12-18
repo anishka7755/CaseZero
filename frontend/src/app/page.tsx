@@ -1291,6 +1291,15 @@ export default function Home() {
         }
         .cz-evidence-btn:hover { background: rgba(255,178,63,0.1); color: var(--amber); }
 
+        .cz-verdict-icon {
+          width: 96px; height: 96px; border-radius: 9999px; margin: 0 auto;
+          display: flex; align-items: center; justify-content: center;
+          border: 1px solid transparent;
+          opacity: 0; transform: scale(0.85); transition: opacity 0.45s ease, transform 0.45s ease;
+        }
+        .cz-verdict-fade { opacity: 0; transform: translateY(10px); transition: opacity 0.45s ease, transform 0.45s ease; }
+        .cz-verdict-in { opacity: 1; transform: none; }
+
         .czb-evidence-sq.locked { color: var(--amber); background: rgba(255,178,63,0.08); }
         .czb-preview-link { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--cyan); margin-top: auto; font-weight: 600;}
       `}</style>
@@ -1564,7 +1573,7 @@ export default function Home() {
           </div>
 
           {/* Main Dashboard Area */}
-          <div className="flex-1 p-10 max-h-screen overflow-y-auto cz-dashboard-bg">
+          <div className="flex-1 p-6 md:p-10 max-h-screen overflow-y-auto overflow-x-hidden cz-dashboard-bg">
             {!activeCase ? (
               <div className="max-w-6xl mx-auto pt-10">
                 <div className="cz-section-eyebrow cz-mono flex items-center gap-2"><Terminal size={14} /> CLASSIFIED ARCHIVES</div>
