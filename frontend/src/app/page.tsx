@@ -468,6 +468,7 @@ export default function Home() {
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [coldStartBanner, setColdStartBanner] = useState(false);
   const [coldStartError, setColdStartError] = useState<string | null>(null);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
   const retryActionRef = useRef<(() => void) | null>(null);
 
   // Scroll Event for Navbar
@@ -483,33 +484,28 @@ export default function Home() {
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  // Audio Logic
+  // Audio Logic (lightweight Web Audio synth; zero external requests, silent fallback)
   const playSound = (type: "click" | "success" | "fail") => {
     if (muted || typeof window === "undefined") return;
     try {
-      const audioMap = {
-        click: "https://assets.mixkit.co/active_storage/sfx/2568/2568-84.wav",
-        success: "https://assets.mixkit.co/active_storage/sfx/2019/2019-84.wav",
-        fail: "https://assets.mixkit.co/active_storage/sfx/911/911-84.wav"
-      };
-      const audio = new Audio(audioMap[type]);
-      audio.volume = type === "click" ? 0.15 : 0.3;
-      audio.play().catch(() => {});
-    } catch (e) {}
-  };
-
-  useEffect(() => {
-    if (typeof window !== "undefined" && token) {
-      if (!ambientRef.current) {
-        ambientRef.current = new Audio("https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"); 
-        ambientRef.current.loop = true;
-        ambientRef.current.volume = 0.05;
-      }
-      if (!muted) ambientRef.current.play().catch(() => {});
-      else ambientRef.current.pause();
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = type === "click" ? 520 : type === "success" ? 740 : 210;
+      gain.gain.setValueAtTime(0.04, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (type === "click" ? 0.06 : 0.18));
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + (type === "click" ? 0.07 : 0.19));
+      osc.onended = () => { ctx.close().catch(() => {}); };
+    } catch {
+      // Audio is optional; ignore browser autoplay/context errors
     }
-    return () => ambientRef.current?.pause();
-  }, [muted, token]);
+  };
 
   const withColdStart = async <T,>(fn: () => Promise<T>, onRetry?: () => void): Promise<T> => {
     setColdStartError(null);
@@ -532,6 +528,7 @@ export default function Home() {
 
   // Data Fetching
   const fetchDashboardData = async (authToken: string) => {
+    setDashboardError(null);
     try {
       const res = await withColdStart(
         () => axios.get(`${API_URL}/ai/cases/`, { headers: { Authorization: `Bearer ${authToken}` } }),
@@ -539,7 +536,11 @@ export default function Home() {
       );
       setCases(res.data);
     } catch (err: any) {
-      if (err.response?.status === 401) handleLogout();
+      if (err.response?.status === 401) {
+        handleLogout();
+      } else {
+        setDashboardError("Unable to load case archives. Please retry.");
+      }
     }
   };
 
@@ -665,8 +666,12 @@ export default function Home() {
 
   const handleSelectCase = async (c: Case) => {
     playSound("click");
+    setDashboardError(null);
     setActiveCase(c);
     setActiveTab("BRIEFING");
+    setTruthReveal(null);
+    setTruthError(null);
+    setAccuseError(null);
     // Fetch Saved Evidence Progress
     try {
       const res = await axios.get(`${API_URL}/ai/progress/${c.id}`, {
@@ -675,10 +680,9 @@ export default function Home() {
       if (res.data && res.data.decrypted_ids) {
         setDecryptedEvidenceIds(res.data.decrypted_ids);
       }
-    } catch (err) {
-      console.error("Could not fetch progress:", err);
+    } catch {
       setDecryptedEvidenceIds([]);
-      setTruthReveal(null);
+      setDashboardError("Could not sync evidence progress for this case.");
     }
     try {
       const res = await axios.get(`${API_URL}/ai/resolve/${c.id}`, { headers: { Authorization: `Bearer ${token}` } });
@@ -700,8 +704,8 @@ export default function Home() {
       if (res.data && res.data.length > 0) {
         setChatMessages(res.data);
       }
-    } catch (err) {
-      console.error("Could not fetch chat history:", err);
+    } catch {
+      setChatMessages([{ role: 'suspect', text: "[ARCHIVE NOTICE: Unable to load previous transcript.]" }]);
     }
   };
 
@@ -759,8 +763,7 @@ export default function Home() {
         setGameError(true);
         setUserGuess("");
       }
-    } catch (err) {
-      console.error("Failed to verify decryption guess", err);
+    } catch {
       playSound("fail");
       setGameError(true);
     }
@@ -1574,6 +1577,12 @@ export default function Home() {
 
           {/* Main Dashboard Area */}
           <div className="flex-1 p-6 md:p-10 max-h-screen overflow-y-auto overflow-x-hidden cz-dashboard-bg">
+            {dashboardError && (
+              <div className="max-w-6xl mx-auto mb-4 p-3 rounded-lg cz-edge cz-mono text-xs flex items-center justify-between gap-4" style={{ background: 'rgba(255,122,26,0.1)', color: 'var(--amber)' }}>
+                <span>{dashboardError}</span>
+                <button type="button" onClick={() => setDashboardError(null)} className="bg-transparent border-none text-xs cursor-pointer" style={{ color: 'var(--bone)' }}>DISMISS</button>
+              </div>
+            )}
             {!activeCase ? (
               <div className="max-w-6xl mx-auto pt-10">
                 <div className="cz-section-eyebrow cz-mono flex items-center gap-2"><Terminal size={14} /> CLASSIFIED ARCHIVES</div>
