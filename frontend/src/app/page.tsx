@@ -1498,7 +1498,7 @@ export default function Home() {
                 <div>
                   <div className="cz-edge p-5 mb-4" onClick={() => setShowProfileModal(true)} style={{ cursor: "pointer" }}>
                     <div className="cz-card-label cz-mono" style={{ marginBottom: 8 }}>
-                      {profile?.avatar_id} Detective {profile?.detective_name?.toUpperCase()}
+                      {profile?.avatar_id} {profile?.detective_name?.toUpperCase()}
                     </div>
                     <p className="cz-card-copy" style={{ fontSize: 12 }}>Rating: <span style={{ color: 'var(--amber)' }}>{profile?.rating ?? 100}</span> · Tap to edit profile</p>
                   </div>
