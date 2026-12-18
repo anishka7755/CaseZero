@@ -1,16 +1,16 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import axios from "axios";
 import { 
   UserCircle, ShieldAlert, Lock, User, Terminal, DatabaseBackup, Fingerprint, 
-  FolderSearch, Users, ChevronRight, MessageSquare, Send, X, Shield, 
+  Users, ChevronRight, MessageSquare, Send, X, Shield, 
   Volume2, VolumeX, Radio, Sparkles, GitBranch, Eye, EyeOff, KeyRound, 
-  ArrowUpRight, RadioTower, Shuffle, ChevronDown, VenetianMask,
-  ArrowLeft, ArrowRight, FileText, Clock, AlertTriangle, Search, ArrowDownUp
+  ArrowUpRight, RadioTower, Shuffle, ChevronDown,
+  ArrowRight, FileText, Clock, AlertTriangle
 } from "lucide-react";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
+import { API_URL, getApiErrorMessage } from "../lib/api";
+import type { Suspect, Case, UserProfile, CaseResolution, TruthReveal, ChatMessage } from "../types";
 
 axios.interceptors.response.use(
   (res) => res,
@@ -29,7 +29,7 @@ axios.interceptors.response.use(
 
 const AVATARS = ["🕵️", "🎩", "🗡️", "🔦", "🧥", "📷"];
 
-function ProfileSetup({ token, onDone }: { token: string, onDone: (p: any) => void }) {
+function ProfileSetup({ token, onDone }: { token: string, onDone: (p: UserProfile) => void }) {
   const [name, setName] = useState("");
   const [avatar, setAvatar] = useState(AVATARS[0]);
   const [saving, setSaving] = useState(false);
@@ -88,7 +88,7 @@ function ProfileSetup({ token, onDone }: { token: string, onDone: (p: any) => vo
   );
 }
 
-function ProfileModal({ token, profile, onClose, onSave }: { token: string, profile: any, onClose: () => void, onSave: (p: any) => void }) {
+function ProfileModal({ token, profile, onClose, onSave }: { token: string, profile: UserProfile, onClose: () => void, onSave: (p: UserProfile) => void }) {
   const [name, setName] = useState(profile.detective_name || "");
   const [avatar, setAvatar] = useState(profile.avatar_id || AVATARS[0]);
   const [saving, setSaving] = useState(false);
@@ -192,12 +192,22 @@ function Reveal({ children, className = "", delay = 0 }: { children: React.React
   );
 }
 
-function MagneticButton({ children, className = "", as = "button", ...props }: any) {
-  const ref = useRef<any>(null);
+type MagneticButtonProps = {
+  children: React.ReactNode;
+  className?: string;
+  as?: "button" | "a";
+  onClick?: React.MouseEventHandler<HTMLElement>;
+  type?: "button" | "submit" | "reset";
+  disabled?: boolean;
+  style?: React.CSSProperties;
+};
+
+function MagneticButton({ children, className = "", as = "button", ...props }: MagneticButtonProps) {
+  const ref = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [easing, setEasing] = useState(false);
 
-  const handleMove = useCallback((e: any) => {
+  const handleMove = useCallback((e: React.MouseEvent<HTMLElement>) => {
     const el = ref.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -250,7 +260,7 @@ function RuleBar({ rule }: { rule: {num: string, title: string, body: string} })
   );
 }
 
-function VerdictReveal({ result, onClose, onTryAgain, onRevealTruth, truth, truthError }: { result: { success: boolean; narrative?: string; attempts?: number }, onClose: () => void, onTryAgain: () => void, onRevealTruth: () => void, truth: {name: string, description: string, alibi: string} | null, truthError?: string | null }) {
+function VerdictReveal({ result, onClose, onTryAgain, onRevealTruth, truth, truthError }: { result: { success: boolean; narrative?: string; attempts?: number }, onClose: () => void, onTryAgain: () => void, onRevealTruth: () => void, truth: TruthReveal | null, truthError?: string | null }) {
   const [stage, setStage] = useState(0);
   const paragraphs = (result.narrative || "").split(/\n\s*\n/).filter(Boolean);
 
@@ -312,21 +322,6 @@ function VerdictReveal({ result, onClose, onTryAgain, onRevealTruth, truth, trut
           <button onClick={onClose} className="px-8 py-4 cz-mono font-bold uppercase text-xs border-none cursor-pointer rounded-lg text-black hover:opacity-80" style={{ background: 'var(--bone)' }}>Close</button>
         )}
       </div>
-    </div>
-  );
-}
-
-function SuspectBrief({ text }: { text: string }) {
-  const [open, setOpen] = useState(false);
-  const short = text.length > 70 ? text.slice(0, 70).trim() + "…" : text;
-  return (
-    <div onClick={() => setOpen(o => !o)} style={{ cursor: "pointer", marginBottom: 18 }}>
-      <p className="cz-card-copy italic">"{open ? text : short}"</p>
-      {text.length > 70 && (
-        <span className="cz-mono" style={{ fontSize: 10, color: "var(--cyan)", opacity: 0.8 }}>
-          {open ? "SHOW LESS" : "READ FULL STATEMENT"}
-        </span>
-      )}
     </div>
   );
 }
@@ -405,13 +400,6 @@ const RULES = [
 ];
 
 /* ------------------------------------------------------------------ */
-/* Interfaces                                                        */
-/* ------------------------------------------------------------------ */
-interface Evidence { id: number; name: string; description: string | null; scrambled_word: string; decrypted: boolean; hint: string; }
-interface Suspect { id: number; name: string; description: string; alibi: string; threat_level: number; }
-interface Case { id: number; title: string; theme: string; backstory: string; suspects: Suspect[]; evidence: Evidence[]; cover_image_url?: string; }
-
-/* ------------------------------------------------------------------ */
 /* Main Application Component                                        */
 /* ------------------------------------------------------------------ */
 export default function Home() {
@@ -434,7 +422,6 @@ export default function Home() {
   const [muted, setMuted] = useState(true);
   const [typewriterText, setTypewriterText] = useState("");
   const [textIndex, setTextIndex] = useState(0);
-  const ambientRef = useRef<HTMLAudioElement | null>(null);
   
   // Game States
   const [decryptedEvidenceIds, setDecryptedEvidenceIds] = useState<number[]>([]);
@@ -445,10 +432,9 @@ export default function Home() {
   const [showHint, setShowHint] = useState(false);
   const [hintText, setHintText] = useState("");
   const [gameError, setGameError] = useState(false);
-  const cryptoWords = ["FORENSICS", "CYANIDE", "CORRUPT", "ALIBI", "MAINFRAME", "INHERITANCE", "OVERRIDE", "HOMICIDE"];
 
   const [activeSuspect, setActiveSuspect] = useState<Suspect | null>(null);
-  const [chatMessages, setChatMessages] = useState<{role: 'user' | 'suspect', text: string}[]>([]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   
@@ -457,13 +443,13 @@ export default function Home() {
   const [isResolving, setIsResolving] = useState(false);
   const [accuseError, setAccuseError] = useState<string | null>(null);
   const [gameResult, setGameResult] = useState<{success: boolean, narrative: string, attempts?: number} | null>(null);
-  const [truthReveal, setTruthReveal] = useState<{name: string, description: string, alibi: string} | null>(null);
+  const [truthReveal, setTruthReveal] = useState<TruthReveal | null>(null);
   const [truthError, setTruthError] = useState<string | null>(null);
 
-  const [profile, setProfile] = useState<{detective_name: string, avatar_id: string, profile_complete: number, rating?: number, cases_solved?: number, cases_failed?: number} | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [needsSetup, setNeedsSetup] = useState(false);
-  const [caseResolution, setCaseResolution] = useState<any>(null);
+  const [caseResolution, setCaseResolution] = useState<CaseResolution | null>(null);
   const [guestLoading, setGuestLoading] = useState(false);
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [coldStartBanner, setColdStartBanner] = useState(false);
@@ -478,7 +464,7 @@ export default function Home() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const scrollTo = (id: string) => (e: any) => {
+  const scrollTo = (id: string) => (e: React.MouseEvent<HTMLElement>) => {
     e.preventDefault();
     const el = document.querySelector(id);
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -507,7 +493,19 @@ export default function Home() {
     }
   };
 
-  const withColdStart = async <T,>(fn: () => Promise<T>, onRetry?: () => void): Promise<T> => {
+  const handleLogout = useCallback(() => {
+    try {
+      localStorage.removeItem("casezero_token");
+    } catch {
+      // Ignore storage errors
+    }
+    setToken(null);
+    setActiveCase(null);
+    setCases([]);
+    setMuted(true);
+  }, []);
+
+  const withColdStart = useCallback(async <T,>(fn: () => Promise<T>, onRetry?: () => void): Promise<T> => {
     setColdStartError(null);
     retryActionRef.current = onRetry ?? null;
     const timer = setTimeout(() => setColdStartBanner(true), 3000);
@@ -515,44 +513,51 @@ export default function Home() {
       const result = await fn();
       setColdStartBanner(false);
       return result;
-    } catch (err: any) {
+    } catch (err: unknown) {
       setColdStartBanner(false);
-      if (!err?.response || err.response.status >= 500) {
+      if (!axios.isAxiosError(err) || !err.response || err.response.status >= 500) {
         setColdStartError("Archive server is waking up or unreachable. Please retry in a moment.");
       }
       throw err;
     } finally {
       clearTimeout(timer);
     }
-  };
+  }, []);
 
   // Data Fetching
-  const fetchDashboardData = async (authToken: string) => {
+  const fetchDashboardRef = useRef<(authToken: string) => void>(() => {});
+  const fetchDashboardData = useCallback(async (authToken: string) => {
     setDashboardError(null);
     try {
       const res = await withColdStart(
         () => axios.get(`${API_URL}/ai/cases/`, { headers: { Authorization: `Bearer ${authToken}` } }),
-        () => fetchDashboardData(authToken)
+        () => fetchDashboardRef.current(authToken)
       );
       setCases(res.data);
-    } catch (err: any) {
-      if (err.response?.status === 401) {
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err) && err.response?.status === 401) {
         handleLogout();
       } else {
         setDashboardError("Unable to load case archives. Please retry.");
       }
     }
-  };
+  }, [handleLogout, withColdStart]);
+
+  useEffect(() => {
+    fetchDashboardRef.current = fetchDashboardData;
+  }, [fetchDashboardData]);
 
   useEffect(() => {
     if (token && !needsSetup) {
-      try {
-        if (!localStorage.getItem("casezero_howto_seen")) {
+      queueMicrotask(() => {
+        try {
+          if (!localStorage.getItem("casezero_howto_seen")) {
+            setShowHowToPlay(true);
+          }
+        } catch {
           setShowHowToPlay(true);
         }
-      } catch {
-        setShowHowToPlay(true);
-      }
+      });
     }
   }, [token, needsSetup]);
 
@@ -566,25 +571,26 @@ export default function Home() {
   };
 
   useEffect(() => {
-    const savedToken = localStorage.getItem("casezero_token");
+    let savedToken: string | null = null;
+    try {
+      savedToken = localStorage.getItem("casezero_token");
+    } catch {
+      savedToken = null;
+    }
     if (savedToken) {
-      setToken(savedToken);
-      fetchDashboardData(savedToken);
-      axios.get(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${savedToken}` } })
+      const authToken = savedToken;
+      queueMicrotask(() => {
+        setToken(authToken);
+        fetchDashboardData(authToken);
+      });
+      axios.get(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${authToken}` } })
         .then(res => {
           setProfile(res.data);
           setNeedsSetup(res.data.profile_complete === 0);
         })
         .catch(() => handleLogout());
     }
-  }, []);
-
-  // Typewriter for Briefing
-  useEffect(() => {
-    if (!activeCase) return;
-    setTypewriterText("");
-    setTextIndex(0);
-  }, [activeCase]);
+  }, [fetchDashboardData, handleLogout]);
 
   useEffect(() => {
     if (!activeCase || textIndex >= activeCase.backstory.length || activeTab !== "BRIEFING") return;
@@ -620,9 +626,8 @@ export default function Home() {
       });
       setNeedsSetup(false);
       fetchDashboardData(res.data.access_token);
-    } catch (err: any) {
-      const detail = err.response?.data?.detail;
-      setError(typeof detail === "string" ? detail : "Could not start guest session. Please try again.");
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Could not start guest session. Please try again."));
     } finally {
       setGuestLoading(false);
     }
@@ -652,13 +657,8 @@ export default function Home() {
         setIsLogin(true);
         setError("Profile created. Please authenticate to open link.");
       }
-    } catch (err: any) {
-      const detail = err.response?.data?.detail;
-      setError(
-        Array.isArray(detail)
-          ? detail.map((d: any) => d.msg?.replace(/^Value error, /, "")).join(" · ")
-          : detail || "Link Denied."
-      );
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Link Denied."));
     } finally {
       setLoading(false);
     }
@@ -669,6 +669,8 @@ export default function Home() {
     setDashboardError(null);
     setActiveCase(c);
     setActiveTab("BRIEFING");
+    setTypewriterText("");
+    setTextIndex(0);
     setTruthReveal(null);
     setTruthError(null);
     setAccuseError(null);
@@ -806,9 +808,9 @@ export default function Home() {
         text: replyText
       }, { headers: { Authorization: `Bearer ${token}` } });
 
-    } catch (err: any) {
-      const msg = err?.response?.status === 429
-        ? (err.response?.data?.detail || "INTERROGATION BUDGET USED UP FOR TODAY")
+    } catch (err: unknown) {
+      const msg = axios.isAxiosError(err) && err.response?.status === 429
+        ? getApiErrorMessage(err, "INTERROGATION BUDGET USED UP FOR TODAY")
         : "[SIGNAL LOSS: SYSTEM DROPPED CONNECT]";
       setChatMessages(prev => [...prev, { role: 'suspect', text: msg }]);
     } finally {
@@ -827,8 +829,8 @@ export default function Home() {
       setCaseResolution({ success: res.data.success, narrative: res.data.narrative, attempts: res.data.attempts });
       if (profile) setProfile({ ...profile, rating: res.data.rating });
       if (res.data.success) playSound("success"); else playSound("fail");
-    } catch (err: any) {
-      setAccuseError(err?.response?.data?.detail || "Failed to process accusation. Please try again.");
+    } catch (err: unknown) {
+      setAccuseError(getApiErrorMessage(err, "Failed to process accusation. Please try again."));
     } finally {
       setIsResolving(false);
     }
@@ -850,17 +852,9 @@ export default function Home() {
         headers: { Authorization: `Bearer ${token}` }
       });
       setTruthReveal(res.data);
-    } catch (err: any) {
-      setTruthError(err?.response?.data?.detail || "Unable to reveal the truth yet.");
+    } catch (err: unknown) {
+      setTruthError(getApiErrorMessage(err, "Unable to reveal the truth yet."));
     }
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem("casezero_token");
-    setToken(null);
-    setActiveCase(null);
-    setCases([]);
-    setMuted(true);
   };
 
   // Helper variables for Briefing UI calculations
@@ -1342,7 +1336,7 @@ export default function Home() {
               <span className="line">BURIED.</span>
             </h1>
             <p className="cz-sub">
-              CaseZero is a narrative interrogation thriller. Suspects remember every word you say, evidence rewards patience over speed, and the truth only surfaces if you're sharp enough to corner it.
+              CaseZero is a narrative interrogation thriller. Suspects remember every word you say, evidence rewards patience over speed, and the truth only surfaces if you&apos;re sharp enough to corner it.
             </p>
             <div className="cz-tags">
               {["LIVE AI SUSPECTS", "BRANCHING DIALOGUE", "PERMANENT CONSEQUENCES"].map((t) => (
@@ -1367,18 +1361,18 @@ export default function Home() {
                 <div className="cz-card cz-card-a cz-edge">
                   <div className="cz-card-label cz-mono"><MessageSquare size={13} /> LIVE INTERROGATION</div>
                   <div className="cz-card-title cz-display">Suspects remember everything you say.</div>
-                  <p className="cz-card-copy">No scripted dialogue trees. Every answer is generated in the moment, shaped by what you've already asked, what you already know, and how hard you push.</p>
+                  <p className="cz-card-copy">No scripted dialogue trees. Every answer is generated in the moment, shaped by what you&apos;ve already asked, what you already know, and how hard you push.</p>
                   <div className="cz-chat">
-                    <div className="cz-bubble cz-bubble-det">"Where were you at 2 AM?"</div>
-                    <div className="cz-bubble cz-bubble-sus">"I— I told you already. Home."</div>
+                    <div className="cz-bubble cz-bubble-det">&ldquo;Where were you at 2 AM?&rdquo;</div>
+                    <div className="cz-bubble cz-bubble-sus">&ldquo;I— I told you already. Home.&rdquo;</div>
                     <div className="cz-flag cz-mono">⚠ CONTRADICTS STATEMENT #1</div>
-                    <div className="cz-bubble cz-bubble-det">"That's not what your neighbor says."</div>
+                    <div className="cz-bubble cz-bubble-det">&ldquo;That&apos;s not what your neighbor says.&rdquo;</div>
                     <div className="cz-bubble cz-bubble-sus"><span className="cz-typing"><span /><span /><span /></span></div>
                   </div>
                 </div>
                 <div className="cz-card cz-card-b cz-edge">
                   <div className="cz-card-label cz-mono"><Lock size={13} /> REDACTED EVIDENCE</div>
-                  <div className="cz-card-title cz-display" style={{ fontSize: 16 }}>Some files won't talk for free.</div>
+                  <div className="cz-card-title cz-display" style={{ fontSize: 16 }}>Some files won&apos;t talk for free.</div>
                   <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 6 }}>
                     <div className="cz-evidence-line">SUBJECT: <span className="cz-redact">Marlowe Voss</span></div>
                     <div className="cz-evidence-line">LAST SEEN: <span className="cz-redact">Pier 9, 2:1</span>1 PM</div>
@@ -1404,7 +1398,7 @@ export default function Home() {
                   <div className="cz-verdict-divider" />
                   <div className="cz-verdict-col"><div className="cz-verdict-head"><RadioTower size={15} color="var(--amber)" /> Released</div><div className="cz-verdict-copy">Not enough to hold them. They walk.</div></div>
                   <div className="cz-verdict-divider" />
-                  <div className="cz-verdict-col"><div className="cz-verdict-head"><RadioTower size={15} color="var(--ink-muted)" /> Unresolved</div><div className="cz-verdict-copy">Cold cases don't disappear.</div></div>
+                  <div className="cz-verdict-col"><div className="cz-verdict-head"><RadioTower size={15} color="var(--ink-muted)" /> Unresolved</div><div className="cz-verdict-copy">Cold cases don&apos;t disappear.</div></div>
                 </div>
               </div>
             </Reveal>
@@ -1536,7 +1530,7 @@ export default function Home() {
                   </div>
 
                   <div className="cz-sidebar-quote cz-mono">
-                    "{RULES[Math.floor(Math.random() * RULES.length)].title}"
+                    &ldquo;{RULES[cases.length % RULES.length].title}&rdquo;
                   </div>
                 </div>
 
@@ -1553,9 +1547,9 @@ export default function Home() {
                   <button onClick={() => setActiveCase(null)} className="cz-mono flex items-center gap-2" style={{ background: 'none', border: 'none', color: 'var(--amber)', fontSize: 10, letterSpacing: '0.1em', cursor: 'pointer', marginBottom: 20 }}>
                     &larr; BACK TO GRID
                   </button>
-                  {["BRIEFING", "SUSPECTS", "EVIDENCE"].map((tab) => (
+                  {(["BRIEFING", "SUSPECTS", "EVIDENCE"] as const).map((tab) => (
                     <button 
-                      key={tab} onClick={() => setActiveTab(tab as any)} 
+                      key={tab} onClick={() => setActiveTab(tab)} 
                       className="cz-edge w-full p-4 flex items-center justify-between cz-mono"
                       style={{ background: activeTab === tab ? 'rgba(255,178,63,0.1)' : 'transparent', color: activeTab === tab ? 'var(--amber)' : 'var(--ink-muted)', fontSize: 11, letterSpacing: '0.1em', cursor: 'pointer' }}
                     >
@@ -1620,7 +1614,7 @@ export default function Home() {
                         <div className="cz-case-body">
                           <div className="cz-case-theme cz-mono">{c.theme.toUpperCase()}</div>
                           <h3 className="cz-display cz-case-title">{c.title}</h3>
-                          <p className="cz-case-copy">"{c.backstory}"</p>
+                          <p className="cz-case-copy">&ldquo;{c.backstory}&rdquo;</p>
                         </div>
                         <div className="cz-case-glowline" />
                       </div>
@@ -1730,7 +1724,7 @@ export default function Home() {
                                 <span className="czs-chip czb-mono">THREAT: LVL {sus.threat_level}</span>
                               </div>
                               
-                              <p className="cz-card-copy italic mb-6">"{sus.description}"</p>
+                              <p className="cz-card-copy italic mb-6">&ldquo;{sus.description}&rdquo;</p>
                               
                               <div className="mt-auto">
                                 <button className="czs-interrogate czb-mono" onClick={() => handleSelectSuspect(sus)}>
@@ -1853,10 +1847,12 @@ export default function Home() {
           )}
 
           {/* 3. Accusation Modal */}
-          {showAccuseModal && activeCase && (
+          {showAccuseModal && activeCase && (() => {
+            const activeVerdict = gameResult || caseResolution;
+            return (
             <div className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-black/90 backdrop-blur-md">
               <div className="cz-card cz-edge w-full max-w-4xl p-10" style={{ background: 'var(--obsidian)' }}>
-                {!gameResult && !caseResolution ? (
+                {!activeVerdict ? (
                   <>
                     <div className="text-center mb-10">
                       <ShieldAlert size={40} className="mx-auto mb-4" color="var(--amber-deep)" />
@@ -1883,7 +1879,7 @@ export default function Home() {
                   </>
                 ) : (
                   <VerdictReveal
-                    result={gameResult || caseResolution}
+                    result={activeVerdict}
                     onClose={() => setShowAccuseModal(false)}
                     onTryAgain={handleTryAgain}
                     onRevealTruth={fetchTruth}
@@ -1893,7 +1889,8 @@ export default function Home() {
                 )}
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {/* 4. Profile Modal */}
           {showProfileModal && profile && (
