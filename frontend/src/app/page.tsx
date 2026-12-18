@@ -1705,7 +1705,7 @@ export default function Home() {
                               <div className="czs-name">{sus.name}</div>
   
                               <div className="czs-chips">
-                                <span className="czs-chip czb-mono">ALIBI: {sus.alibi.substring(0, 15)}...</span>
+                                <span className="czs-chip czb-mono">ALIBI: {sus.alibi}</span>
                                 <span className="czs-chip czb-mono">THREAT: LVL {sus.threat_level}</span>
                               </div>
                               
