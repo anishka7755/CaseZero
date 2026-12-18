@@ -44,7 +44,7 @@ ADMIN_USERNAMES = {u.strip() for u in os.getenv('ADMIN_USERNAMES', '').split(','
 
 async def require_admin(user: user_dependency):
     """Only usernames listed in ADMIN_USERNAMES may call admin-only endpoints."""
-    if user['username'] not in ADMIN_USERNAMES:
+    if user['username'].startswith('guest_') or user['username'] not in ADMIN_USERNAMES:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Admin access required')
     return user
 

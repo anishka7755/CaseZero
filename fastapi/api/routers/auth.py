@@ -1,11 +1,13 @@
 from datetime import timedelta, datetime, timezone
+import os
+import secrets
+import string
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 from fastapi.security import OAuth2PasswordRequestForm
 from jose import jwt
 from dotenv import load_dotenv
-import os
 from deps import db_dependency, bcrypt_context, get_current_user
 from models import User
 
@@ -70,6 +72,51 @@ async def login_for_access_token(form_data: Annotated[OAuth2PasswordRequestForm,
         'detective_name': user.detective_name,
         'avatar_id': user.avatar_id,
         'profile_complete': user.profile_complete
+    }
+
+
+DEMO_DETECTIVE_NAMES = [
+    "Inspector Hayes",
+    "Agent Mercer",
+    "Detective Solis",
+    "Inspector Kane",
+    "Agent Vera",
+    "Detective Sato",
+]
+DEMO_AVATARS = ["🕵️", "🎩", "🗡️", "🔦", "🧥", "📷"]
+
+
+@router.post('/demo', response_model=Token)
+async def demo_guest_login(db: db_dependency):
+    alphabet = string.ascii_lowercase + string.digits
+    guest_username = None
+    for _ in range(10):
+        candidate = "guest_" + "".join(secrets.choice(alphabet) for _ in range(6))
+        if not db.query(User).filter(User.username == candidate).first():
+            guest_username = candidate
+            break
+    if not guest_username:
+        raise HTTPException(status_code=500, detail="Could not allocate guest session")
+
+    random_pw = secrets.token_urlsafe(24)
+    guest_user = User(
+        username=guest_username,
+        hashed_password=bcrypt_context.hash(random_pw),
+        detective_name=secrets.choice(DEMO_DETECTIVE_NAMES),
+        avatar_id=secrets.choice(DEMO_AVATARS),
+        profile_complete=1,
+    )
+    db.add(guest_user)
+    db.commit()
+    db.refresh(guest_user)
+
+    token = create_access_token(guest_user.username, guest_user.id, timedelta(hours=12))
+    return {
+        'access_token': token,
+        'token_type': 'bearer',
+        'detective_name': guest_user.detective_name,
+        'avatar_id': guest_user.avatar_id,
+        'profile_complete': guest_user.profile_complete,
     }
 
 class ProfileUpdateRequest(BaseModel):

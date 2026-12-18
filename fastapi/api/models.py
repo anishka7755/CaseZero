@@ -15,6 +15,7 @@ class User(Base):
     rating = Column(Integer, default=100)
     cases_solved = Column(Integer, default=0)
     cases_failed = Column(Integer, default=0)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 class Case(Base):
     __tablename__ = "cases"
