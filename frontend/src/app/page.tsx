@@ -449,6 +449,7 @@ export default function Home() {
   const [showAccuseModal, setShowAccuseModal] = useState(false);
   const [accuseTarget, setAccuseTarget] = useState<number | null>(null);
   const [isResolving, setIsResolving] = useState(false);
+  const [accuseError, setAccuseError] = useState<string | null>(null);
   const [gameResult, setGameResult] = useState<{success: boolean, narrative: string} | null>(null);
   const [truthReveal, setTruthReveal] = useState<{name: string, description: string, alibi: string} | null>(null);
 
@@ -795,9 +796,11 @@ export default function Home() {
         text: replyText
       }, { headers: { Authorization: `Bearer ${token}` } });
 
-    } catch (err) {
-      console.error(err);
-      setChatMessages(prev => [...prev, { role: 'suspect', text: "[SIGNAL LOSS: SYSTEM DROPPED CONNECT]" }]);
+    } catch (err: any) {
+      const msg = err?.response?.status === 429
+        ? (err.response?.data?.detail || "INTERROGATION BUDGET USED UP FOR TODAY")
+        : "[SIGNAL LOSS: SYSTEM DROPPED CONNECT]";
+      setChatMessages(prev => [...prev, { role: 'suspect', text: msg }]);
     } finally {
       setIsTyping(false);
     }
@@ -806,6 +809,7 @@ export default function Home() {
   const handleAccusation = async () => {
     if (!accuseTarget || !activeCase || !token) return;
     setIsResolving(true);
+    setAccuseError(null);
     playSound("click");
     try {
       const res = await axios.post(`${API_URL}/ai/accuse/`, { case_id: activeCase.id, suspect_id: accuseTarget }, { headers: { Authorization: `Bearer ${token}` } });
@@ -814,7 +818,7 @@ export default function Home() {
       if (profile) setProfile({ ...profile, rating: res.data.rating });
       if (res.data.success) playSound("success"); else playSound("fail");
     } catch (err: any) {
-      console.error("Accusation failed:", err.response?.data || err.message);
+      setAccuseError(err?.response?.data?.detail || "Failed to process accusation. Please try again.");
     } finally {
       setIsResolving(false);
     }
@@ -1838,6 +1842,11 @@ export default function Home() {
                         </div>
                       ))}
                     </div>
+                    {accuseError && (
+                      <div className="mb-4 p-3 rounded cz-mono text-xs text-center" style={{ background: 'rgba(255,122,26,0.12)', color: 'var(--amber)' }}>
+                        {accuseError}
+                      </div>
+                    )}
                     <div className="flex justify-end border-t pt-6 gap-4" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
                       <button onClick={() => setShowAccuseModal(false)} className="px-6 py-3 cz-mono text-xs text-slate-400 bg-transparent border-none cursor-pointer hover:text-white">ABORT</button>
                       <button onClick={handleAccusation} disabled={!accuseTarget || isResolving} className="px-8 py-3 cz-mono font-bold text-black border-none cursor-pointer rounded-lg disabled:opacity-40" style={{ background: 'var(--amber)' }}>{isResolving ? "PROCESSING..." : "CONFIRM ARREST"}</button>
