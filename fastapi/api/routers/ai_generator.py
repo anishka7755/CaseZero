@@ -475,18 +475,30 @@ def make_accusation(req: AccusationRequest, db: Session = Depends(get_db), curre
         accuse_limit = int(os.getenv("ACCUSE_DAILY_LIMIT", "5"))
         _check_ai_quota(db, current_user["id"], "accuse", accuse_limit, "ACCUSATION BUDGET USED UP FOR TODAY")
 
+        user = db.query(models.User).filter(models.User.id == current_user['id']).first()
+        evidence_items = db.query(models.Evidence).filter(models.Evidence.case_id == req.case_id).all()
+        detective_name = user.detective_name if user and user.detective_name else current_user.get("username", "Investigator")
+        evidence_names = ", ".join(e.name for e in evidence_items) or "None"
+
         is_correct = bool(suspect.is_guilty)
 
         prompt = f"""
-        You are writing the ending of a detective story. The investigator just accused: {suspect.name}.
-        Was this the correct guilty suspect? {"YES" if is_correct else "NO"}.
+        You are writing the ending of a detective story. Stay strictly consistent with the case facts below and invent NO new characters.
+        Case Title: {case.title}
+        Case Backstory: {case.backstory}
+        Investigator: {detective_name}
+        Accused Suspect: {suspect.name}
+        Suspect Description: {suspect.description}
+        Suspect Alibi: {suspect.alibi}
+        Physical Evidence: {evidence_names}
+        Was {suspect.name} the actual guilty suspect? {"YES" if is_correct else "NO"}.
 
         Write like a true-crime podcast script, not a novel. Short sentences. Punchy. No metaphors, no flowery imagery.
 
         BANNED WORDS: shadow, whisper, veil, laser, neon, chrome, cryo, gilded, tapestry, enigma, palpable, visceral, labyrinth.
 
-        If they are RIGHT: The suspect breaks and confesses. Reveal their motive plainly, in 1-2 sentences.
-        If they are WRONG: Say plainly that this wasn't the right person, and that the investigation continues.
+        If they are RIGHT: {suspect.name} breaks and confesses to the crime described in the backstory. Reveal their motive plainly, in 1-2 sentences, referencing the evidence.
+        If they are WRONG: Say plainly that {suspect.name} wasn't the right person (respecting their alibi/facts), and that {detective_name}'s investigation continues.
 
         Write exactly 2 short paragraphs. 4-5 sentences each, max. Plain text, no markdown.
         """
@@ -498,8 +510,6 @@ def make_accusation(req: AccusationRequest, db: Session = Depends(get_db), curre
         response = model.generate_content(prompt, request_options={"timeout": 30})
         narrative = response.text.strip()
         _increment_ai_quota(db, current_user["id"], "accuse")
-
-        user = db.query(models.User).filter(models.User.id == current_user['id']).first()
 
         if not status_row:
             status_row = models.UserCaseStatus(user_id=current_user['id'], case_id=req.case_id, wrong_attempts=0)
@@ -539,8 +549,11 @@ def reveal_truth(case_id: int, db: Session = Depends(get_db), current_user: dict
         models.UserCaseStatus.case_id == case_id
     ).first()
 
-    if not status_row:
-        raise HTTPException(status_code=403, detail="Make an accusation first.")
+    if not status_row or (not status_row.success and (status_row.wrong_attempts or 0) < 2):
+        raise HTTPException(
+            status_code=403,
+            detail="Solve the case or make at least 2 wrong accusations before revealing the truth.",
+        )
 
     guilty_suspect = db.query(models.Suspect).filter(
         models.Suspect.case_id == case_id,
@@ -650,5 +663,6 @@ def get_resolution(
     return {
         "success": status_row.success,
         "narrative": status_row.narrative,
-        "accused_suspect_id": status_row.accused_suspect_id
+        "accused_suspect_id": status_row.accused_suspect_id,
+        "attempts": status_row.wrong_attempts or 0,
     }
