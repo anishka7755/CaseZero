@@ -1,9 +1,11 @@
+from collections import defaultdict
 from datetime import timedelta, datetime, timezone
 import os
 import secrets
 import string
+import time
 from typing import Annotated
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator
 from fastapi.security import OAuth2PasswordRequestForm
 from jose import jwt
@@ -17,6 +19,23 @@ router = APIRouter(
     prefix='/auth',
     tags=['auth']
 )
+
+_AUTH_RATE_LIMIT = 20
+_AUTH_RATE_WINDOW = 60.0
+_auth_ip_hits: dict[str, list[float]] = defaultdict(list)
+
+
+def rate_limit_auth(request: Request) -> None:
+    ip = request.client.host if request.client else "unknown"
+    now = time.monotonic()
+    hits = [t for t in _auth_ip_hits[ip] if now - t < _AUTH_RATE_WINDOW]
+    if len(hits) >= _AUTH_RATE_LIMIT:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many authentication attempts. Please wait a minute.",
+        )
+    hits.append(now)
+    _auth_ip_hits[ip] = hits
 
 SECRET_KEY = os.getenv("AUTH_SECRET_KEY")
 ALGORITHM = os.getenv("AUTH_ALGORITHM")
@@ -47,7 +66,7 @@ def create_access_token(username: str, user_id: int, expires_delta: timedelta):
     encode.update({'exp': expires})
     return jwt.encode(encode, SECRET_KEY, algorithm=ALGORITHM)
 
-@router.post("/", status_code=status.HTTP_201_CREATED)
+@router.post("/", status_code=status.HTTP_201_CREATED, dependencies=[Depends(rate_limit_auth)])
 async def create_user(db: db_dependency, create_user_request: UserCreateRequest):
     existing = db.query(User).filter(User.username == create_user_request.username).first()
     if existing:
@@ -59,7 +78,7 @@ async def create_user(db: db_dependency, create_user_request: UserCreateRequest)
     db.add(create_user_model)
     db.commit()
 
-@router.post('/token', response_model=Token)
+@router.post('/token', response_model=Token, dependencies=[Depends(rate_limit_auth)])
 async def login_for_access_token(form_data: Annotated[OAuth2PasswordRequestForm, Depends()], db: db_dependency):
     user = authenticate_user(form_data.username, form_data.password, db)
     if not user:
@@ -86,7 +105,7 @@ DEMO_DETECTIVE_NAMES = [
 DEMO_AVATARS = ["🕵️", "🎩", "🗡️", "🔦", "🧥", "📷"]
 
 
-@router.post('/demo', response_model=Token)
+@router.post('/demo', response_model=Token, dependencies=[Depends(rate_limit_auth)])
 async def demo_guest_login(db: db_dependency):
     alphabet = string.ascii_lowercase + string.digits
     guest_username = None

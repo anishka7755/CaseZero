@@ -1,7 +1,9 @@
+from datetime import datetime, timezone
 import os
 import json
 import random
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import joinedload 
 from pydantic import BaseModel, ConfigDict, Field
@@ -40,6 +42,58 @@ genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 router = APIRouter(prefix="/ai", tags=["AI Generator"])
+
+
+def _today_utc_str() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+def _check_ai_quota(db: Session, user_id: int, action: str, user_limit: Optional[int], limit_msg: str) -> None:
+    today = _today_utc_str()
+    global_limit = int(os.getenv("GEMINI_DAILY_LIMIT", "400"))
+    global_used = (
+        db.query(func.coalesce(func.sum(models.AIUsage.count), 0))
+        .filter(models.AIUsage.usage_date == today)
+        .scalar()
+        or 0
+    )
+    if global_used >= global_limit:
+        raise HTTPException(
+            status_code=429,
+            detail="GLOBAL AI BUDGET USED UP FOR TODAY. PLEASE TRY AGAIN TOMORROW.",
+        )
+
+    if user_limit is not None:
+        row = (
+            db.query(models.AIUsage)
+            .filter(
+                models.AIUsage.user_id == user_id,
+                models.AIUsage.usage_date == today,
+                models.AIUsage.action == action,
+            )
+            .first()
+        )
+        if row and row.count >= user_limit:
+            raise HTTPException(status_code=429, detail=limit_msg)
+
+
+def _increment_ai_quota(db: Session, user_id: int, action: str) -> None:
+    today = _today_utc_str()
+    row = (
+        db.query(models.AIUsage)
+        .filter(
+            models.AIUsage.user_id == user_id,
+            models.AIUsage.usage_date == today,
+            models.AIUsage.action == action,
+        )
+        .first()
+    )
+    if not row:
+        row = models.AIUsage(user_id=user_id, usage_date=today, action=action, count=1)
+        db.add(row)
+    else:
+        row.count = (row.count or 0) + 1
+    db.commit()
 
 # ---------------------------------------------------------
 # 1. DEFINE THE STRICT AI OUTPUT SCHEMA
@@ -163,9 +217,11 @@ def generate_new_case(
     db: Session = Depends(get_db),
 ):
     try:
+        _check_ai_quota(db, admin["id"], "generate", None, "CASE GENERATION BUDGET USED UP FOR TODAY.")
+
         model = genai.GenerativeModel(
             GEMINI_MODEL,
-            generation_config={"response_mime_type": "application/json"}
+            generation_config={"response_mime_type": "application/json", "max_output_tokens": 4096}
         )
 
         prompt = f"""
@@ -193,10 +249,11 @@ def generate_new_case(
         """
 
         # Ask Gemini to generate the case content
-        response = model.generate_content(prompt)
+        response = model.generate_content(prompt, request_options={"timeout": 30})
         
         # Validate and parse the JSON string directly into Python objects
         ai_case_data = CaseSchema.model_validate_json(response.text)
+        _increment_ai_quota(db, admin["id"], "generate")
         
         # ---------------------------------------------------------
         # 3. INJECT THE AI DATA INTO SQLITE
@@ -246,6 +303,8 @@ def generate_new_case(
             "title": new_case.title
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"AI Generation Error: {str(e)}") # Crucial for terminal debugging
         raise HTTPException(status_code=500, detail=str(e))
@@ -329,6 +388,9 @@ def interrogate_suspect(req: InterrogationRequest, user: dict = Depends(get_curr
         if not suspect or not case or suspect.case_id != case.id:
             raise HTTPException(status_code=404, detail="Data not found in the archives.")
 
+        interrogate_limit = int(os.getenv("INTERROGATE_DAILY_LIMIT", "30"))
+        _check_ai_quota(db, user["id"], "interrogate", interrogate_limit, "INTERROGATION BUDGET USED UP FOR TODAY")
+
         # 2. Build the Evidence list so the AI knows the clues
         evidence_list = "\n".join([f"- {e.name}: {e.description}" for e in evidence])
 
@@ -363,10 +425,22 @@ def interrogate_suspect(req: InterrogationRequest, user: dict = Depends(get_curr
         """
 
         # 4. Generate the response using Gemini
-        model = genai.GenerativeModel(GEMINI_MODEL)
-        response = model.generate_content(roleplay_prompt)
+        try:
+            model = genai.GenerativeModel(
+                GEMINI_MODEL,
+                generation_config={"max_output_tokens": 200},
+            )
+            response = model.generate_content(roleplay_prompt, request_options={"timeout": 30})
+            reply_text = response.text.strip()
+        except Exception as gemini_err:
+            print(f"Interrogation Gemini fallback: {str(gemini_err)}")
+            return {
+                "reply": "I've got nothing more to say right now, detective.",
+                "fallback": True,
+            }
 
-        return {"reply": response.text.strip()}
+        _increment_ai_quota(db, user["id"], "interrogate")
+        return {"reply": reply_text, "fallback": False}
 
     except HTTPException:
         raise
@@ -398,6 +472,9 @@ def make_accusation(req: AccusationRequest, db: Session = Depends(get_db), curre
         if status_row and status_row.success:
             raise HTTPException(status_code=400, detail="This case is already closed.")
 
+        accuse_limit = int(os.getenv("ACCUSE_DAILY_LIMIT", "5"))
+        _check_ai_quota(db, current_user["id"], "accuse", accuse_limit, "ACCUSATION BUDGET USED UP FOR TODAY")
+
         is_correct = bool(suspect.is_guilty)
 
         prompt = f"""
@@ -414,9 +491,13 @@ def make_accusation(req: AccusationRequest, db: Session = Depends(get_db), curre
         Write exactly 2 short paragraphs. 4-5 sentences each, max. Plain text, no markdown.
         """
 
-        model = genai.GenerativeModel(GEMINI_MODEL)
-        response = model.generate_content(prompt)
+        model = genai.GenerativeModel(
+            GEMINI_MODEL,
+            generation_config={"max_output_tokens": 500},
+        )
+        response = model.generate_content(prompt, request_options={"timeout": 30})
         narrative = response.text.strip()
+        _increment_ai_quota(db, current_user["id"], "accuse")
 
         user = db.query(models.User).filter(models.User.id == current_user['id']).first()
 

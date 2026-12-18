@@ -92,3 +92,13 @@ class UserCaseStatus(Base):
     wrong_attempts = Column(Integer, default=0)
     narrative = Column(Text)
     resolved_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class AIUsage(Base):
+    __tablename__ = "ai_usage"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), index=True)
+    usage_date = Column(String, index=True)
+    action = Column(String, index=True)
+    count = Column(Integer, default=0)
