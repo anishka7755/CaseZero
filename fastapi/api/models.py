@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Boolean, Text
 from sqlalchemy.orm import relationship
-from datetime import datetime
+from datetime import datetime, timezone
 from database import Base  
 
 class User(Base):
@@ -67,7 +67,7 @@ class CaseProgress(Base):
     user_id = Column(Integer, ForeignKey("users.id"), index=True)
     case_id = Column(Integer, index=True)
     evidence_id = Column(Integer)
-    unlocked_at = Column(DateTime, default=datetime.utcnow)
+    unlocked_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 class ChatMessage(Base):
     __tablename__ = "chat_history"
@@ -78,7 +78,7 @@ class ChatMessage(Base):
     suspect_id = Column(Integer, index=True)
     role = Column(String)  # Will store either 'user' or 'suspect'
     text = Column(String)
-    timestamp = Column(DateTime, default=datetime.utcnow)
+    timestamp = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 class UserCaseStatus(Base):
     __tablename__ = "user_case_status"
@@ -90,4 +90,4 @@ class UserCaseStatus(Base):
     success = Column(Boolean, default=False)
     wrong_attempts = Column(Integer, default=0)
     narrative = Column(Text)
-    resolved_at = Column(DateTime, default=datetime.utcnow)
+    resolved_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
