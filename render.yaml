@@ -1,0 +1,32 @@
+# Note: Render's free tier uses an ephemeral filesystem — SQLite resets on
+# redeploy/spin-down, and CaseZero automatically re-seeds the 3 demo cases on startup.
+services:
+  - type: web
+    name: casezero-api
+    runtime: python
+    plan: free
+    rootDir: fastapi/api
+    buildCommand: pip install -r ../requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: AUTH_SECRET_KEY
+        sync: false
+      - key: AUTH_ALGORITHM
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false
+      - key: UNSPLASH_ACCESS_KEY
+        sync: false
+      - key: FRONTEND_ORIGINS
+        sync: false
+      - key: ADMIN_USERNAMES
+        sync: false
+      - key: INTERROGATE_DAILY_LIMIT
+        sync: false
+      - key: ACCUSE_DAILY_LIMIT
+        sync: false
+      - key: GEMINI_DAILY_LIMIT
+        sync: false
