@@ -4,10 +4,34 @@ import "./global.css";
 
 const inter = Inter({ subsets: ["latin"] });
 
+const siteTitle = "CaseZero | Forensic Investigation Terminal";
+const siteDescription =
+  "AI-powered cyber-noir murder mystery game. Decrypt physical evidence, interrogate live suspects, and crack the case.";
+
 export const metadata: Metadata = {
-  title: "CaseZero | Classified Database",
-  description: "Forensic Investigation Terminal \u2014 AI-powered cyber-noir murder mysteries.",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+  title: siteTitle,
+  description: siteDescription,
   authors: [{ name: "Anishka Verma", url: "https://github.com/anishka7755" }],
+  openGraph: {
+    title: siteTitle,
+    description: siteDescription,
+    type: "website",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "CaseZero — Forensic Investigation Terminal",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: siteTitle,
+    description: siteDescription,
+    images: ["/og-image.png"],
+  },
 };
 
 export default function RootLayout({
