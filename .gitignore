@@ -11,12 +11,26 @@ __pycache__/
 
 # Secrets
 .env
-.env.*
+.env*
 !.env.example
 
 # Local databases (never commit user data)
 *.db
 *.sqlite3
+
+# TypeScript
+*.tsbuildinfo
+
+# Local reports
+docs/FINAL_REPORT.md
+
+# Recordings outside docs/
+*.mp4
+*.webm
+!docs/*.mp4
+!docs/*.webm
+!docs/**/*.mp4
+!docs/**/*.webm
 
 # OS / editor
 .DS_Store
