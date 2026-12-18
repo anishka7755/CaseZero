@@ -73,10 +73,10 @@ function ProfileSetup({ token, onDone }: { token: string, onDone: (p: any) => vo
             </div>
           </div>
           <div className="cz-field">
-            <label className="cz-field-label">DETECTIVE NAME</label>
+            <label htmlFor="setup-detective-name" className="cz-field-label">DETECTIVE NAME</label>
             <div className="cz-input-wrap cz-edge">
               <UserCircle size={16} />
-              <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Vale Marlowe" required />
+              <input id="setup-detective-name" name="detective_name" autoComplete="nickname" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Vale Marlowe" required />
             </div>
           </div>
           <MagneticButton as="button" type="submit" disabled={saving} className="cz-submit">
@@ -116,7 +116,7 @@ function ProfileModal({ token, profile, onClose, onSave }: { token: string, prof
       <div className="cz-edge w-full max-w-md p-8" style={{ background: 'var(--obsidian)' }}>
         <div className="flex justify-between items-center mb-6">
           <div className="cz-section-eyebrow cz-mono">DETECTIVE PROFILE</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--ink-muted)', cursor: 'pointer' }}><X size={18} /></button>
+          <button type="button" aria-label="Close profile modal" onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--ink-muted)', cursor: 'pointer' }}><X size={18} /></button>
         </div>
 
         <div className="grid grid-cols-3 gap-3 mb-6 text-center">
@@ -147,10 +147,10 @@ function ProfileModal({ token, profile, onClose, onSave }: { token: string, prof
             </div>
           </div>
           <div className="cz-field">
-            <label className="cz-field-label">DETECTIVE NAME</label>
+            <label htmlFor="modal-detective-name" className="cz-field-label">DETECTIVE NAME</label>
             <div className="cz-input-wrap cz-edge">
               <UserCircle size={16} />
-              <input value={name} onChange={e => setName(e.target.value)} required />
+              <input id="modal-detective-name" name="detective_name" autoComplete="nickname" value={name} onChange={e => setName(e.target.value)} required />
             </div>
           </div>
           <MagneticButton as="button" type="submit" disabled={saving} className="cz-submit">
@@ -1443,18 +1443,18 @@ export default function Home() {
 
                 <form onSubmit={handleAuth}>
                   <div className="cz-field">
-                    <label className="cz-field-label">USERNAME</label>
+                    <label htmlFor="auth-username" className="cz-field-label">USERNAME</label>
                     <div className="cz-input-wrap cz-edge">
                       <Fingerprint size={16} />
-                      <input type="text" value={username} onChange={(e) => setUsername(e.target.value)} required placeholder="your_username" />
+                      <input id="auth-username" name="username" autoComplete="username" type="text" value={username} onChange={(e) => setUsername(e.target.value)} required placeholder="your_username" />
                     </div>
                   </div>
                   <div className="cz-field">
-                    <label className="cz-field-label">PASSWORD</label>
+                    <label htmlFor="auth-password" className="cz-field-label">PASSWORD</label>
                     <div className="cz-input-wrap cz-edge">
                       <KeyRound size={16} />
-                      <input type={showPass ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="••••••••••" />
-                      <button type="button" className="cz-eye-btn" onClick={() => setShowPass((s) => !s)}>
+                      <input id="auth-password" name="password" autoComplete={isLogin ? "current-password" : "new-password"} type={showPass ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="••••••••••" />
+                      <button type="button" aria-label={showPass ? "Hide password" : "Show password"} className="cz-eye-btn" onClick={() => setShowPass((s) => !s)}>
                         {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
                     </div>
@@ -1503,7 +1503,7 @@ export default function Home() {
                   <span style={{ color: "var(--amber)", fontWeight: 500 }}>ZERO</span>
                 </div>
               </div>
-              <button onClick={() => setMuted(!muted)} style={{ background: 'none', border: 'none', color: 'var(--ink-muted)', cursor: 'pointer' }}>
+              <button type="button" aria-label={muted ? "Unmute sound effects" : "Mute sound effects"} onClick={() => setMuted(!muted)} style={{ background: 'none', border: 'none', color: 'var(--ink-muted)', cursor: 'pointer' }}>
                 {muted ? <VolumeX size={18} /> : <Volume2 size={18} color="var(--amber)" />}
               </button>
             </div>
@@ -1810,7 +1810,7 @@ export default function Home() {
                   </button>
                 )}
                 <form onSubmit={verifyDecryptionGuess} className="space-y-4">
-                  <input type="text" required value={userGuess} onChange={e => setUserGuess(e.target.value)} placeholder="ENTER WORD..." className="w-full bg-black border border-white/10 rounded-lg px-4 py-3 text-sm text-white uppercase text-center tracking-widest font-mono outline-none focus:border-amber-500" />
+                  <input id="evidence-decrypt-guess" name="decrypt_guess" autoComplete="off" aria-label="Decryption word guess" type="text" required value={userGuess} onChange={e => setUserGuess(e.target.value)} placeholder="ENTER WORD..." className="w-full bg-black border border-white/10 rounded-lg px-4 py-3 text-sm text-white uppercase text-center tracking-widest font-mono outline-none focus:border-amber-500" />
                   {gameError && <p className="cz-mono text-[10px] text-red-500 text-center animate-pulse">!! INCORRECT SEQUENCE !!</p>}
                   <div className="flex gap-3 pt-2">
                     <button type="button" onClick={() => setMiniGameTargetId(null)} className="cz-edge flex-1 py-3 cz-mono text-[11px] text-slate-400 bg-transparent border-none cursor-pointer hover:text-white">ABORT</button>
@@ -1833,7 +1833,7 @@ export default function Home() {
                       <div className="cz-mono text-[10px] text-slate-500 mt-1">SUBJECT: {activeSuspect.name}</div>
                     </div>
                   </div>
-                  <button onClick={() => setActiveSuspect(null)} style={{ background: 'none', border: 'none', color: 'var(--ink-muted)', cursor: 'pointer' }}><X size={20} /></button>
+                  <button type="button" aria-label="Close interrogation modal" onClick={() => setActiveSuspect(null)} style={{ background: 'none', border: 'none', color: 'var(--ink-muted)', cursor: 'pointer' }}><X size={20} /></button>
                 </div>
                 <div className="flex-1 overflow-y-auto p-8 flex flex-col gap-4">
                   {chatMessages.map((msg, idx) => (
@@ -1845,8 +1845,8 @@ export default function Home() {
                   {isTyping && <div className="cz-bubble cz-bubble-sus"><span className="cz-typing"><span /><span /><span /></span></div>}
                 </div>
                 <form onSubmit={handleSendMessage} className="p-5 border-t flex gap-3" style={{ borderColor: 'rgba(255,255,255,0.05)', background: 'var(--surface-soft)' }}>
-                  <input type="text" value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Ask a question..." className="flex-1 bg-black border border-white/10 rounded-lg px-5 py-3 text-sm text-white font-mono outline-none focus:border-cyan-500" />
-                  <button type="submit" disabled={isTyping || !chatInput.trim()} className="px-6 rounded-lg border-none cursor-pointer flex items-center justify-center" style={{ background: 'var(--cyan)', color: 'black' }}><Send size={18} /></button>
+                  <input id="interrogation-chat-input" name="interrogation_question" autoComplete="off" aria-label="Interrogation question" type="text" value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Ask a question..." className="flex-1 bg-black border border-white/10 rounded-lg px-5 py-3 text-sm text-white font-mono outline-none focus:border-cyan-500" />
+                  <button type="submit" aria-label="Send interrogation question" disabled={isTyping || !chatInput.trim()} className="px-6 rounded-lg border-none cursor-pointer flex items-center justify-center" style={{ background: 'var(--cyan)', color: 'black' }}><Send size={18} /></button>
                 </form>
               </div>
             </div>
