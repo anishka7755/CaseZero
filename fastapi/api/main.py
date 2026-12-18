@@ -12,6 +12,14 @@ from routers import auth, ai_generator
 # Ensure tables are dynamically built in SQLite
 load_dotenv()
 
+REQUIRED_ENV_VARS = ("AUTH_SECRET_KEY", "AUTH_ALGORITHM", "GEMINI_API_KEY")
+_missing = [var for var in REQUIRED_ENV_VARS if not os.getenv(var)]
+if _missing:
+    raise RuntimeError(
+        f"Missing required environment variable(s): {', '.join(_missing)}. "
+        "Copy fastapi/.env.example to fastapi/api/.env and fill them in."
+    )
+
 models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="CaseZero API", version="0.2.0")
@@ -35,5 +43,9 @@ app.include_router(ai_generator.router)
 
 # Health check endpoint just to verify the server is breathing
 @app.get("/")
-def health_check():
+def root():
     return {"status": "CaseZero API is online and waiting for generation requests."}
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}

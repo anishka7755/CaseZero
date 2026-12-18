@@ -1,5 +1,6 @@
 import os
 import json
+import random
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import joinedload 
@@ -36,6 +37,7 @@ def build_cover_image_url(theme: str, case_id: int) -> str:
 # Load environment variables and configure Gemini
 load_dotenv()
 genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 router = APIRouter(prefix="/ai", tags=["AI Generator"])
 
@@ -77,8 +79,9 @@ class EvidencePublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
     name: str
-    description: str
-    cipher_word: str
+    description: Optional[str] = None
+    scrambled_word: str
+    decrypted: bool
     hint: str
 
 class CasePublic(BaseModel):
@@ -91,10 +94,52 @@ class CasePublic(BaseModel):
     suspects: List[SuspectPublic]
     evidence: List[EvidencePublic]
 
+
+def _scramble_cipher_word(cipher_word: str, evidence_id: int) -> str:
+    """Return a deterministic scramble of cipher_word seeded by evidence_id."""
+    word = cipher_word.upper()
+    letters = list(word)
+    random.Random(evidence_id).shuffle(letters)
+    scrambled = "".join(letters)
+    if len(word) > 1 and scrambled == word:
+        scrambled = word[1:] + word[:1]
+    return scrambled
+
+
+def _serialize_case(case: models.Case, unlocked_evidence_ids: set[int]) -> dict:
+    """Map a Case ORM object to the public response dict for the current user."""
+    return {
+        "id": case.id,
+        "title": case.title,
+        "theme": case.theme,
+        "backstory": case.backstory,
+        "cover_image_url": case.cover_image_url,
+        "suspects": [
+            {
+                "id": s.id,
+                "name": s.name,
+                "description": s.description,
+                "alibi": s.alibi,
+                "threat_level": s.threat_level,
+            }
+            for s in case.suspects
+        ],
+        "evidence": [
+            {
+                "id": e.id,
+                "name": e.name,
+                "description": e.description if e.id in unlocked_evidence_ids else None,
+                "scrambled_word": _scramble_cipher_word(e.cipher_word, e.id),
+                "decrypted": e.id in unlocked_evidence_ids,
+                "hint": e.hint,
+            }
+            for e in case.evidence
+        ],
+    }
+
 # ---- Request schemas ----
-class ProgressRequest(BaseModel):
-    case_id: int = Field(gt=0)
-    evidence_id: int = Field(gt=0)
+class DecryptRequest(BaseModel):
+    guess: str = Field(min_length=1, max_length=20)
 
 class ChatRequest(BaseModel):
     case_id: int = Field(gt=0)
@@ -118,9 +163,8 @@ def generate_new_case(
     db: Session = Depends(get_db),
 ):
     try:
-        # Using gemini-2.5-flash: the current free-tier model optimized for structured JSON
         model = genai.GenerativeModel(
-            'gemini-3.5-flash-lite',
+            GEMINI_MODEL,
             generation_config={"response_mime_type": "application/json"}
         )
 
@@ -237,7 +281,11 @@ def get_all_cases(user: dict = Depends(get_current_user), db: Session = Depends(
             .options(joinedload(models.Case.suspects), joinedload(models.Case.evidence))\
             .order_by(models.Case.id.desc())\
             .all()
-        return all_cases
+        unlocked_rows = db.query(models.CaseProgress.evidence_id).filter(
+            models.CaseProgress.user_id == user["id"]
+        ).all()
+        unlocked_ids = {row[0] for row in unlocked_rows}
+        return [_serialize_case(c, unlocked_ids) for c in all_cases]
     except Exception as e:
         print(f"Database Fetch Error: {str(e)}")
         raise HTTPException(status_code=500, detail="Internal core communication link failure.")
@@ -254,7 +302,12 @@ def get_latest_case(user: dict = Depends(get_current_user), db: Session = Depend
     if not latest_case:
         raise HTTPException(status_code=404, detail="No active cases found.")
     
-    return latest_case
+    unlocked_rows = db.query(models.CaseProgress.evidence_id).filter(
+        models.CaseProgress.user_id == user["id"],
+        models.CaseProgress.case_id == latest_case.id,
+    ).all()
+    unlocked_ids = {row[0] for row in unlocked_rows}
+    return _serialize_case(latest_case, unlocked_ids)
 
 
 # ---------------------------------------------------------
@@ -310,7 +363,7 @@ def interrogate_suspect(req: InterrogationRequest, user: dict = Depends(get_curr
         """
 
         # 4. Generate the response using Gemini
-        model = genai.GenerativeModel('gemini-3.5-flash-lite')
+        model = genai.GenerativeModel(GEMINI_MODEL)
         response = model.generate_content(roleplay_prompt)
 
         return {"reply": response.text.strip()}
@@ -361,7 +414,7 @@ def make_accusation(req: AccusationRequest, db: Session = Depends(get_db), curre
         Write exactly 2 short paragraphs. 4-5 sentences each, max. Plain text, no markdown.
         """
 
-        model = genai.GenerativeModel('gemini-3.5-flash-lite')
+        model = genai.GenerativeModel(GEMINI_MODEL)
         response = model.generate_content(prompt)
         narrative = response.text.strip()
 
@@ -419,30 +472,35 @@ def reveal_truth(case_id: int, db: Session = Depends(get_db), current_user: dict
     return {"name": guilty_suspect.name, "description": guilty_suspect.description, "alibi": guilty_suspect.alibi}
     
 
-@router.post("/progress/save")
-def save_evidence_progress(
-    request: ProgressRequest, 
-    db: Session = Depends(get_db), 
-    current_user: dict = Depends(get_current_user)
+@router.post("/evidence/{evidence_id}/decrypt")
+def decrypt_evidence(
+    evidence_id: int,
+    req: DecryptRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
 ):
-    user_id = current_user['id']
-    
+    evidence = db.query(models.Evidence).filter(models.Evidence.id == evidence_id).first()
+    if not evidence:
+        raise HTTPException(status_code=404, detail="Evidence not found.")
+
+    if req.guess.strip().upper() != evidence.cipher_word.upper():
+        return {"correct": False}
+
+    user_id = current_user["id"]
     existing = db.query(models.CaseProgress).filter(
         models.CaseProgress.user_id == user_id,
-        models.CaseProgress.case_id == request.case_id,
-        models.CaseProgress.evidence_id == request.evidence_id
+        models.CaseProgress.case_id == evidence.case_id,
+        models.CaseProgress.evidence_id == evidence_id,
     ).first()
-    
     if not existing:
-        new_progress = models.CaseProgress(
+        db.add(models.CaseProgress(
             user_id=user_id,
-            case_id=request.case_id,
-            evidence_id=request.evidence_id
-        )
-        db.add(new_progress)
+            case_id=evidence.case_id,
+            evidence_id=evidence_id,
+        ))
         db.commit()
-    
-    return {"status": "Evidence secured"}
+
+    return {"correct": True, "description": evidence.description}
 
 @router.get("/progress/{case_id}")
 def get_case_progress(
