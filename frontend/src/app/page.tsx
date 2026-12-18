@@ -250,7 +250,7 @@ function RuleBar({ rule }: { rule: {num: string, title: string, body: string} })
   );
 }
 
-function VerdictReveal({ result, onClose, onTryAgain, onRevealTruth, truth }: { result: any, onClose: () => void, onTryAgain: () => void, onRevealTruth: () => void, truth: {name: string, description: string, alibi: string} | null }) {
+function VerdictReveal({ result, onClose, onTryAgain, onRevealTruth, truth, truthError }: { result: { success: boolean; narrative?: string; attempts?: number }, onClose: () => void, onTryAgain: () => void, onRevealTruth: () => void, truth: {name: string, description: string, alibi: string} | null, truthError?: string | null }) {
   const [stage, setStage] = useState(0);
   const paragraphs = (result.narrative || "").split(/\n\s*\n/).filter(Boolean);
 
@@ -293,11 +293,17 @@ function VerdictReveal({ result, onClose, onTryAgain, onRevealTruth, truth }: { 
         </div>
       )}
 
+      {truthError && (
+        <div className="p-3 rounded-lg cz-mono text-xs" style={{ background: 'rgba(255,122,26,0.12)', color: 'var(--amber)' }}>
+          {truthError}
+        </div>
+      )}
+
       <div className={`flex flex-wrap gap-3 justify-center cz-verdict-fade ${stage >= 5 ? "cz-verdict-in" : ""}`}>
         {!result.success ? (
           <>
             <button onClick={onTryAgain} className="px-6 py-3 cz-mono font-bold uppercase text-xs border-none cursor-pointer rounded-lg text-black hover:opacity-80" style={{ background: 'var(--amber)' }}>Try Again</button>
-            {!truth && (
+            {!truth && (result.attempts ?? 0) >= 2 && (
               <button onClick={onRevealTruth} className="cz-edge px-6 py-3 cz-mono text-xs" style={{ color: 'var(--cyan)', background: 'rgba(92,225,230,0.08)', border: 'none', cursor: 'pointer' }}>Reveal the Truth</button>
             )}
             <button onClick={onClose} className="cz-edge px-6 py-3 cz-mono text-xs text-slate-400 bg-transparent border-none cursor-pointer">Close</button>
@@ -450,8 +456,9 @@ export default function Home() {
   const [accuseTarget, setAccuseTarget] = useState<number | null>(null);
   const [isResolving, setIsResolving] = useState(false);
   const [accuseError, setAccuseError] = useState<string | null>(null);
-  const [gameResult, setGameResult] = useState<{success: boolean, narrative: string} | null>(null);
+  const [gameResult, setGameResult] = useState<{success: boolean, narrative: string, attempts?: number} | null>(null);
   const [truthReveal, setTruthReveal] = useState<{name: string, description: string, alibi: string} | null>(null);
+  const [truthError, setTruthError] = useState<string | null>(null);
 
   const [profile, setProfile] = useState<{detective_name: string, avatar_id: string, profile_complete: number, rating?: number, cases_solved?: number, cases_failed?: number} | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
@@ -814,7 +821,7 @@ export default function Home() {
     try {
       const res = await axios.post(`${API_URL}/ai/accuse/`, { case_id: activeCase.id, suspect_id: accuseTarget }, { headers: { Authorization: `Bearer ${token}` } });
       setGameResult(res.data);
-      setCaseResolution({ success: res.data.success, narrative: res.data.narrative });
+      setCaseResolution({ success: res.data.success, narrative: res.data.narrative, attempts: res.data.attempts });
       if (profile) setProfile({ ...profile, rating: res.data.rating });
       if (res.data.success) playSound("success"); else playSound("fail");
     } catch (err: any) {
@@ -834,13 +841,14 @@ export default function Home() {
   const fetchTruth = async () => {
     if (!activeCase || !token) return;
     playSound("click");
+    setTruthError(null);
     try {
       const res = await axios.get(`${API_URL}/ai/reveal-truth/${activeCase.id}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setTruthReveal(res.data);
-    } catch (err) {
-      console.error("Could not reveal truth:", err);
+    } catch (err: any) {
+      setTruthError(err?.response?.data?.detail || "Unable to reveal the truth yet.");
     }
   };
 
@@ -1859,6 +1867,7 @@ export default function Home() {
                     onTryAgain={handleTryAgain}
                     onRevealTruth={fetchTruth}
                     truth={truthReveal}
+                    truthError={truthError}
                   />
                 )}
               </div>
