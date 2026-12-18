@@ -1067,7 +1067,10 @@ export default function Home() {
         .cz-case-cover-fallback {
           width: 100%; height: 100%;
           display: flex; align-items: center; justify-content: center;
-          background: radial-gradient(circle at 50% 40%, rgba(255,178,63,0.08), transparent 70%);
+          background:
+            radial-gradient(circle at 30% 30%, rgba(255,178,63,0.16), transparent 60%),
+            radial-gradient(circle at 75% 70%, rgba(92,225,230,0.12), transparent 55%),
+            linear-gradient(135deg, #0d0f14 0%, #151821 100%);
         }
 
 
@@ -1591,7 +1594,7 @@ export default function Home() {
                           )}
                           <div className="cz-case-veil" />
                           <div className="cz-case-scan" />
-                          <div className="cz-case-id cz-mono">{c.id}-SEC</div>
+                          <div className="cz-case-id cz-mono">CASE #{String(c.id).padStart(2, '0')}</div>
                           <div className="cz-case-access cz-mono">
                             ACCESS FILE <ArrowUpRight size={14} strokeWidth={2.5} />
                           </div>
