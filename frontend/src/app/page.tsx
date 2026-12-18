@@ -1470,10 +1470,10 @@ export default function Home() {
           </section>
 
           <footer className="cz-footer">
-            <div>© 2026 CASEZERO ARCHIVES — ALL FILES CONFIDENTIAL.</div>
+            <div>Built by Anishka Verma · © 2026 CASEZERO ARCHIVES</div>
             <div>
-              <a href="#dossier" onClick={scrollTo("#dossier")}>PRIVACY</a>
-              <a href="#protocol" onClick={scrollTo("#protocol")}>TERMS</a>
+              <a href="https://github.com/anishka7755" target="_blank" rel="noopener noreferrer">GITHUB</a>
+              <a href="https://github.com/anishka7755/CaseZero" target="_blank" rel="noopener noreferrer">SOURCE</a>
             </div>
           </footer>
         </div>
