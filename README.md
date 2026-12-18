@@ -21,6 +21,8 @@
 | :---: | :---: |
 | ![Interrogation](docs/screenshots/05-interrogation.png) | ![Resolution](docs/screenshots/06-resolution.png) |
 
+🎥 [Watch full guest walkthrough recording](docs/demo.mp4)
+
 ---
 
 ## What I Built

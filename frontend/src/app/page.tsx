@@ -1483,13 +1483,13 @@ export default function Home() {
         <ProfileSetup token={token} onDone={(p) => { setProfile(p); setNeedsSetup(false); }} />
       )}
       {token && !needsSetup && (
-        <div className="flex w-full h-screen relative z-10">
+        <div className="flex flex-col md:flex-row w-full min-h-screen md:h-screen relative z-10">
           <div className="absolute top-[20%] left-[10%] w-[50%] h-[50%] rounded-full opacity-30" style={{ background: 'radial-gradient(circle, rgba(92,225,230,0.1), transparent 70%)', filter: 'blur(100px)', zIndex: -1 }}></div>
           <div className="absolute bottom-[10%] right-[10%] w-[40%] h-[40%] rounded-full opacity-30" style={{ background: 'radial-gradient(circle, rgba(255,178,63,0.1), transparent 70%)', filter: 'blur(100px)', zIndex: -1 }}></div>
 
           {/* Sidebar */}
-          <div className="w-72 flex flex-col z-20 p-6" style={{ background: 'var(--surface-soft)', borderRight: '1px solid rgba(255,255,255,0.05)' }}>
-            <div className="mb-10 flex items-center justify-between">
+          <div className="w-full md:w-72 shrink-0 flex flex-col z-20 p-4 md:p-6 border-b md:border-b-0 md:border-r border-white/5" style={{ background: 'var(--surface-soft)' }}>
+            <div className="mb-4 md:mb-10 flex items-center justify-between">
               <div className="cz-logo">
                 <span className="cz-logo-mark">0</span>
                 <div className="cz-logo-text">
@@ -1570,7 +1570,7 @@ export default function Home() {
           </div>
 
           {/* Main Dashboard Area */}
-          <div className="flex-1 p-6 md:p-10 max-h-screen overflow-y-auto overflow-x-hidden cz-dashboard-bg">
+          <div className="flex-1 p-5 md:p-10 md:max-h-screen overflow-y-auto overflow-x-hidden cz-dashboard-bg">
             {dashboardError && (
               <div className="max-w-6xl mx-auto mb-4 p-3 rounded-lg cz-edge cz-mono text-xs flex items-center justify-between gap-4" style={{ background: 'rgba(255,122,26,0.1)', color: 'var(--amber)' }}>
                 <span>{dashboardError}</span>
